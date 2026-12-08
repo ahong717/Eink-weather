@@ -1,0 +1,2741 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>E-Ink 天氣</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    transition: none !important;
+    animation: none !important;
+    box-shadow: none !important;
+  }
+  html, body {
+    background: #FFFFFF;
+    color: #000000;
+    font-family: "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif;
+    font-size: 14px;
+    line-height: 1.35;
+    width: 100%;
+    min-height: 100vh;
+  }
+  .app {
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 6px 10px 12px 10px;
+  }
+  button, input, select {
+    font-family: inherit;
+    color: #000000;
+    background: #FFFFFF;
+    border: 1.5px solid #000000;
+    border-radius: 0;
+    font-size: 13px;
+    outline: none;
+  }
+  button {
+    padding: 6px 10px;
+    font-weight: 700;
+    cursor: pointer;
+    min-height: 34px;
+  }
+  button:active, button.active {
+    background: #000000;
+    color: #FFFFFF;
+  }
+  button.icon-btn {
+    min-width: 36px;
+    padding: 4px 8px;
+  }
+  input {
+    padding: 7px 9px;
+    width: 100%;
+    font-size: 14px;
+  }
+
+  /* Top Header */
+  .header {
+    border-bottom: 2px solid #000000;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+  }
+  .header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .city-title {
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .header-actions {
+    display: flex;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .hero-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    line-height: 1;
+  }
+  .hero-temp {
+    font-size: 46px;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -1px;
+  }
+  .hero-icon svg {
+    width: 48px;
+    height: 48px;
+    display: block;
+    flex: none;
+  }
+  .hero-right {
+    text-align: right;
+    font-size: 13px;
+    font-weight: 400;
+    color: #444444;
+  }
+  .hero-cond {
+    font-size: 16px;
+    font-weight: 900;
+    color: #000000;
+    margin-bottom: 2px;
+  }
+  .meta-line {
+    margin-top: 6px;
+    font-size: 11px;
+    font-weight: 400;
+    color: #444444;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  /* Sections */
+  .section {
+    border: 1.5px solid #000000;
+    border-radius: 4px;
+    margin-bottom: 10px;
+    padding: 8px 10px;
+    background: #FFFFFF;
+  }
+  .section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #000000;
+    padding-bottom: 5px;
+    margin-bottom: 8px;
+  }
+  .section-title {
+    font-size: 14px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+  }
+
+  /* Alert Banner */
+  .alert-box {
+    border: 2px solid #000000;
+    background: #000000;
+    color: #FFFFFF;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    display: none;
+  }
+  .alert-box.visible {
+    display: block;
+  }
+  .alert-head {
+    font-size: 14px;
+    font-weight: 900;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+  .alert-body {
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  /* Hourly */
+  .hourly-controls {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .hourly-page-btn {
+    min-height: 28px;
+    min-width: 44px;
+    padding: 2px 8px;
+    font-size: 12px;
+    font-weight: 700;
+    background: #FFFFFF;
+    color: #000000;
+    border: 1px solid #000000;
+    text-align: center;
+  }
+  .hourly-arrow {
+    width: 36px;
+    min-width: 36px;
+    min-height: 28px;
+    height: 28px;
+    padding: 0;
+    background: #FFFFFF;
+    color: #000000;
+    border: 1px solid #000000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .hourly-arrow:active, .hourly-page-btn:active {
+    background: #000000;
+    color: #FFFFFF;
+  }
+  .hourly-arrow:active svg path {
+    stroke: #FFFFFF;
+  }
+  .hourly-arrow svg {
+    width: 10px;
+    height: 18px;
+    display: block;
+  }
+  .hourly-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 2px;
+    touch-action: pan-y;
+  }
+  .hour-card {
+    border: none;
+    border-right: 1px solid #888888;
+    padding: 5px 1px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .hour-card:last-child {
+    border-right: none;
+  }
+  .hour-time {
+    font-size: 12px;
+    font-weight: 400;
+    color: #444444;
+    letter-spacing: -0.4px;
+    white-space: nowrap;
+  }
+  .hour-card svg {
+    width: 28px;
+    height: 28px;
+  }
+  .hour-temp {
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.5px;
+    white-space: nowrap;
+  }
+  .hour-pop {
+    font-size: 13px;
+    font-weight: 400;
+    color: #444444;
+    letter-spacing: -0.3px;
+    white-space: nowrap;
+  }
+  @media (orientation: portrait) {
+    .hourly-grid {
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+    .hour-card {
+      padding: 10px 4px;
+      gap: 4px;
+    }
+    .hour-time {
+      font-size: 15px;
+    }
+    .hour-card svg {
+      width: 46px;
+      height: 46px;
+    }
+    .hour-temp {
+      font-size: 25px;
+      font-weight: 700;
+    }
+    .hour-pop {
+      font-size: 15px;
+    }
+  }
+  .ref-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+    margin-bottom: 8px;
+  }
+  .ref-table:last-child {
+    margin-bottom: 0;
+  }
+  .ref-table th, .ref-table td {
+    border: 1px solid #000000;
+    padding: 3px 5px;
+    text-align: left;
+  }
+  .ref-table th {
+    font-weight: 900;
+    background: #FFFFFF;
+  }
+
+  /* Daily */
+  .day-tabs {
+    display: flex;
+    gap: 4px;
+  }
+  .day-tabs button {
+    min-height: 28px;
+    padding: 3px 8px;
+    font-size: 12px;
+  }
+  .daily-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .section.daily-section {
+    padding: 8px 12px;
+  }
+  .daily-row {
+    display: grid;
+    grid-template-columns: 68px 22px 30px 28px 84px 28px;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 0;
+    border-bottom: 1px solid #000000;
+  }
+  .daily-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+  .daily-date {
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .daily-row svg {
+    width: 22px;
+    height: 22px;
+    display: block;
+  }
+  .daily-pop {
+    font-size: 12px;
+    font-weight: 700;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .daily-min, .daily-max {
+    font-size: 14px;
+    font-weight: 400;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .temp-bar-track {
+    height: 6px;
+    border: 1.5px solid #000000;
+    background: #FFFFFF;
+    position: relative;
+    width: 84px;
+  }
+  .temp-bar-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: #000000;
+  }
+
+  /* Split Layout (Part 2: 62% left / 38% right, 16px gap, top/bottom aligned) */
+  .split-row {
+    display: flex;
+    align-items: stretch;
+    gap: 16px;
+    margin-bottom: 10px;
+  }
+  .split-left {
+    flex: 0 0 calc(62% - 8px);
+    min-width: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .split-left .section {
+    flex: 1;
+    margin-bottom: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .split-left .section.daily-section {
+    padding: 8px 8px;
+  }
+  .split-left .section-head {
+    gap: 4px;
+  }
+  .split-left .section-title {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .split-left .day-tabs {
+    display: flex;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+  .split-left .day-tabs button {
+    padding: 2px 5px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .split-left .daily-list {
+    flex: 1;
+    gap: 0;
+  }
+  .split-left .daily-row {
+    flex: 1;
+    align-content: center;
+    grid-template-columns: 1fr 20px 32px 28px 84px 28px;
+    gap: 8px;
+  }
+  .split-left .daily-date {
+    font-size: 12.5px;
+  }
+  .split-left .daily-row svg {
+    width: 20px;
+    height: 20px;
+  }
+  .split-left .daily-pop {
+    font-size: 12px;
+  }
+  .split-left .daily-min,
+  .split-left .daily-max {
+    font-size: 13px;
+  }
+  .split-left .temp-bar-track {
+    width: 84px;
+    height: 6px;
+  }
+  .split-right {
+    flex: 0 0 calc(38% - 8px);
+    min-width: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .split-right .metric-cell {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 6px 7px;
+    overflow: hidden;
+  }
+  .split-right .metric-label {
+    font-size: 12px;
+  }
+  .split-right .metric-line {
+    gap: 5px;
+  }
+  .split-right .metric-val {
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+  .split-right .metric-sub {
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  .split-updated {
+    font-size: 11px;
+    font-weight: 700;
+    text-align: right;
+    margin-top: auto;
+  }
+  @media (max-width: 540px) {
+    .split-row {
+      gap: 10px;
+    }
+    .split-left {
+      flex: 0 0 calc(64% - 5px);
+    }
+    .split-right {
+      flex: 0 0 calc(36% - 5px);
+      gap: 8px;
+    }
+    .split-left .section.daily-section {
+      padding: 8px 8px;
+    }
+    .split-left .section-head {
+      flex-wrap: nowrap;
+      gap: 4px;
+    }
+    .split-left .daily-row {
+      grid-template-columns: auto 16px 24px 22px minmax(32px, 1fr) 22px;
+      gap: 4px;
+      padding: 4px 0;
+    }
+    .split-left .daily-date {
+      font-size: 11.5px;
+    }
+    .split-left .daily-row svg {
+      width: 16px;
+      height: 16px;
+    }
+    .split-left .daily-pop {
+      font-size: 11px;
+    }
+    .split-left .daily-min,
+    .split-left .daily-max {
+      font-size: 12px;
+    }
+    .split-left .temp-bar-track {
+      width: 100%;
+      height: 6px;
+    }
+  }
+  @media (orientation: landscape) and (max-height: 480px) {
+    .app {
+      padding: 4px 10px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: nowrap;
+      gap: 10px;
+      padding-bottom: 4px;
+      margin-bottom: 5px;
+    }
+    .header-top {
+      display: contents;
+    }
+    .city-title {
+      order: 1;
+      font-size: 16px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .header-actions {
+      order: 3;
+      flex-shrink: 0;
+    }
+    .header-actions button {
+      padding: 2px 7px;
+      font-size: 11px;
+    }
+    .hero {
+      order: 2;
+      margin-bottom: 0;
+      gap: 8px;
+      flex: 1;
+      justify-content: center;
+    }
+    .hero-icon {
+      width: 24px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+    .hero-icon svg {
+      width: 24px;
+      height: 24px;
+      display: block;
+    }
+    .hero-left {
+      gap: 4px;
+      align-items: center;
+    }
+    .hero-temp {
+      font-size: 26px;
+      line-height: 1;
+    }
+    .hero-cond {
+      font-size: 13px;
+    }
+    .hero-right {
+      font-size: 11px;
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .meta-line {
+      display: none;
+    }
+    .section {
+      padding: 4px 8px;
+      margin-bottom: 5px;
+    }
+    .section-head {
+      margin-bottom: 3px;
+    }
+    .section-title {
+      font-size: 12px;
+    }
+    .hourly-nav button {
+      padding: 1px 6px;
+      font-size: 11px;
+    }
+    .hourly-grid {
+      grid-template-columns: repeat(8, 1fr);
+      gap: 5px;
+      position: relative;
+    }
+    .hour-card {
+      border: none;
+      border-radius: 4px;
+      padding: 10px 4px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: stretch;
+      gap: 14px;
+      background: #FFFFFF;
+    }
+    .hour-row-top,
+    .hour-row-bot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      gap: 3px;
+    }
+    .hour-row-bot {
+      align-items: baseline;
+    }
+    .hour-time {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #000000;
+      letter-spacing: -0.3px;
+    }
+    .hour-card svg {
+      width: 26px;
+      height: 26px;
+      margin: 0;
+      flex: none;
+    }
+    .hour-temp {
+      font-size: 16px;
+      font-weight: 700;
+      color: #000000;
+      letter-spacing: -0.3px;
+    }
+    .hour-pop {
+      font-size: 13px;
+      font-weight: 700;
+      color: #000000;
+      letter-spacing: -0.3px;
+    }
+    .hourly-trend-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2;
+      overflow: visible;
+    }
+    .split-row {
+      margin-bottom: 0;
+      gap: 10px;
+    }
+    .split-left .section.daily-section {
+      padding: 4px 8px;
+    }
+    .split-left .daily-row {
+      padding: 1px 0;
+    }
+    .split-left .daily-date,
+    .split-left .daily-pop {
+      font-size: 11px;
+    }
+    .split-left .daily-min,
+    .split-left .daily-max {
+      font-size: 12px;
+    }
+    .split-left .daily-row svg {
+      width: 16px;
+      height: 16px;
+    }
+    .split-right {
+      gap: 4px;
+    }
+    .split-right .metric-cell {
+      padding: 2px 7px;
+    }
+    .split-right .metric-label {
+      font-size: 10.5px;
+      padding-bottom: 1px;
+      margin-bottom: 1px;
+    }
+    .split-right .metric-val {
+      font-size: 14px;
+    }
+    .split-right .metric-sub {
+      font-size: 10.5px;
+    }
+    .split-updated {
+      font-size: 10px;
+    }
+  }
+
+  /* Metrics 2x2 (Stacked mode) */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .metric-cell {
+    border: 1px solid #000000;
+    padding: 7px 8px;
+  }
+  .metric-label {
+    font-size: 13px;
+    font-weight: 700;
+    border-bottom: 1px solid #000000;
+    padding-bottom: 3px;
+    margin-bottom: 4px;
+    white-space: nowrap;
+  }
+  .metric-line {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .metric-val {
+    font-size: 19px;
+    font-weight: 900;
+    line-height: 1.2;
+  }
+  .metric-sub {
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .compact-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    flex-wrap: wrap;
+  }
+
+  /* Modal */
+  .modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: #FFFFFF;
+    z-index: 100;
+    overflow-y: auto;
+    padding: 12px;
+  }
+  .modal.open {
+    display: block;
+  }
+  .modal-inner {
+    max-width: 720px;
+    margin: 0 auto;
+  }
+  .modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid #000000;
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+  }
+  .modal-title {
+    font-size: 18px;
+    font-weight: 900;
+  }
+  .setting-group {
+    border: 1.5px solid #000000;
+    padding: 10px;
+    margin-bottom: 12px;
+  }
+  .setting-group-title {
+    font-size: 14px;
+    font-weight: 900;
+    border-bottom: 1px solid #000000;
+    padding-bottom: 4px;
+    margin-bottom: 8px;
+  }
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .list-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid #000000;
+    padding: 6px 8px;
+    margin-bottom: 6px;
+  }
+  .list-item:last-child {
+    margin-bottom: 0;
+  }
+  .list-item-name {
+    font-size: 14px;
+    font-weight: 700;
+    flex: 1;
+  }
+  .small-note {
+    font-size: 11px;
+    margin-top: 5px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+  }
+  @keyframes eink-status-blink {
+    0%, 49% {
+      background: #000000;
+      color: #FFFFFF;
+    }
+    50%, 100% {
+      background: #FFFFFF;
+      color: #000000;
+    }
+  }
+  .status-msg {
+    border: 1.5px solid #000000;
+    background: #FFFFFF;
+    color: #000000;
+    padding: 6px 8px;
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 10px;
+    text-align: center;
+    display: none;
+  }
+  .status-msg.show {
+    display: block;
+  }
+  .status-msg.show.flash-done {
+    animation: eink-status-blink 0.35s steps(1, end) 3;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="header-top">
+      <div class="city-title" id="ui-city">台北市</div>
+      <div class="header-actions">
+        <button id="btn-cities">切換城市</button>
+        <button id="btn-refresh">更新</button>
+        <button id="btn-settings">⚙設定</button>
+      </div>
+    </div>
+    <div class="hero">
+      <div class="hero-left">
+        <div class="hero-icon" id="ui-hero-icon"></div>
+        <div class="hero-temp" id="ui-temp">--°</div>
+      </div>
+      <div class="hero-right">
+        <div class="hero-cond" id="ui-cond">載入中...</div>
+        <div>體感 <span id="ui-feels">--°</span> · 降雨 <span id="ui-pop">--%</span></div>
+      </div>
+    </div>
+    <div class="meta-line">
+      <span id="ui-source-label">資料來源：Open-Meteo</span>
+      <span id="ui-updated-at">尚未更新</span>
+    </div>
+  </div>
+
+  <div id="sections-container"></div>
+  <div id="status-banner" class="status-msg" style="margin-top:8px;margin-bottom:0;"></div>
+</div>
+
+<!-- City Switcher Modal -->
+<div id="modal-cities" class="modal">
+  <div class="modal-inner">
+    <div class="modal-head">
+      <div class="modal-title">切換城市</div>
+      <button id="btn-close-cities">關閉</button>
+    </div>
+    <div id="quick-city-list" style="margin-bottom:12px;"></div>
+    <button id="btn-goto-city-settings" style="width:100%;">前往設定新增或管理城市</button>
+  </div>
+</div>
+
+<!-- Settings Modal -->
+<div id="modal-settings" class="modal">
+  <div class="modal-inner">
+    <div class="modal-head">
+      <div class="modal-title">⚙ 設定</div>
+      <button id="btn-close-settings">完成</button>
+    </div>
+
+    <!-- 1. Data Source & CWA Key -->
+    <div class="setting-group">
+      <div class="setting-group-title">資料來源</div>
+      <div class="btn-row" style="margin-bottom:8px;">
+        <button id="src-openmeteo">Open-Meteo（免 Key）</button>
+        <button id="src-cwa">中央氣象署 CWA</button>
+      </div>
+      <div id="cwa-key-wrap">
+        <div class="small-note" style="margin-bottom:4px;font-weight:700;">CWA API Key（授權碼）：</div>
+        <input type="text" id="input-cwa-key" placeholder="貼上 CWA-xxxxxxxx-... 授權碼" />
+        <div class="btn-row" style="margin-top:6px;">
+          <button id="btn-save-cwa-key">儲存 Key</button>
+          <button id="btn-load-cwa-file">從手機檔案載入</button>
+        </div>
+        <div class="small-note" id="cwa-file-path-note">檔案路徑：/sdcard/Android/data/com.eink.weather/files/cwa_api_key.txt</div>
+      </div>
+    </div>
+
+    <!-- 2. Update Interval & Cache -->
+    <div class="setting-group">
+      <div class="setting-group-title">自動更新頻率與離線快取</div>
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
+        <button id="btn-interval-manual">僅手動</button>
+        <button id="btn-interval-minus" style="min-width:38px;">－</button>
+        <input type="number" id="input-interval-hours" min="0" max="24" step="0.5" style="width:72px;text-align:center;font-weight:700;" />
+        <span style="font-size:13px;font-weight:700;">小時</span>
+        <button id="btn-interval-plus" style="min-width:38px;">＋</button>
+      </div>
+      <div class="btn-row" style="margin-bottom:6px;">
+        <button id="btn-keep-screen-on">開啟時螢幕不休眠：開</button>
+        <button id="btn-auto-lockscreen">更新時同步鎖屏圖：關</button>
+      </div>
+      <div class="btn-row" style="margin-bottom:6px;">
+        <button id="btn-keep-alive">前景保活服務（常駐通知）：開</button>
+        <button id="btn-battery-opt">忽略電池最佳化：檢查中</button>
+      </div>
+      <div class="btn-row">
+        <button id="btn-export-lockscreen">輸出並設為鎖屏桌布</button>
+        <button id="btn-clear-cache">清除離線快取</button>
+      </div>
+      <div class="small-note" id="cache-info-note">快取狀態：檢查中</div>
+      <div class="small-note">鎖屏圖檔輸出路徑：/sdcard/Android/data/com.eink.weather/files/lockscreen_weather.png</div>
+    </div>
+
+    <!-- 3. Layout Mode, Time Scale & Section Order -->
+    <div class="setting-group">
+      <div class="setting-group-title">版面排列與時間尺度設定</div>
+      <div class="small-note" style="font-weight:700;margin-bottom:4px;">螢幕方向鎖定：</div>
+      <div class="btn-row" style="margin-bottom:8px;">
+        <button id="orient-auto">自動旋轉</button>
+        <button id="orient-portrait">鎖定垂直</button>
+        <button id="orient-landscape">鎖定水平</button>
+      </div>
+      <div class="btn-row" style="margin-bottom:8px;display:none;">
+        <button id="layout-split">並排（左7天 / 右卡片）</button>
+        <button id="layout-stacked">上下排列（原版）</button>
+      </div>
+      <div class="small-note" style="font-weight:700;margin-bottom:4px;">逐時預報間隔：</div>
+      <div class="btn-row" style="margin-bottom:8px;">
+        <button id="step-1h">1 小時</button>
+        <button id="step-3h">3 小時</button>
+      </div>
+      <div class="small-note" style="font-weight:700;margin-bottom:4px;">未來預報天數：</div>
+      <div class="btn-row" style="margin-bottom:10px;">
+        <button id="days-3">3 天</button>
+        <button id="days-5">5 天</button>
+        <button id="days-7">7 天</button>
+      </div>
+      <div class="small-note" style="font-weight:700;margin-bottom:4px;">版面區塊順序與顯示：</div>
+      <div id="section-order-list"></div>
+    </div>
+
+    <!-- 3.5 Metrics Card Order & Extra Metrics (Hidden: compact card only) -->
+    <div class="setting-group" style="display:none;">
+      <div class="setting-group-title">資訊卡片順序與指標</div>
+      <div id="metric-order-list"></div>
+      <div class="small-note" style="font-weight:700;margin-top:10px;margin-bottom:4px;border-top:1px dashed #000;padding-top:6px;">其他可以加入的指標（依實測資料提供）：</div>
+      <div id="extra-metric-list"></div>
+    </div>
+
+    <!-- 4. City Management -->
+    <div class="setting-group">
+      <div class="setting-group-title">城市 / 行政區管理</div>
+      <div class="small-note" style="font-weight:700;margin-bottom:4px;">台灣行政區快選（精確到區/鄉鎮）：</div>
+      <div style="display:flex;gap:6px;margin-bottom:8px;">
+        <select id="sel-tw-county" style="flex:1;padding:6px;"></select>
+        <select id="sel-tw-district" style="flex:1;padding:6px;"></select>
+        <button id="btn-add-tw-district" style="flex-shrink:0;">新增</button>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:8px;">
+        <input type="text" id="input-zip-add" inputmode="numeric" maxlength="5" placeholder="輸入 3 碼郵遞區號 (如: 106, 220)" />
+        <button id="btn-zip-add" style="flex-shrink:0;">郵遞區號新增</button>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:8px;">
+        <input type="text" id="input-city-search" placeholder="或搜尋全球城市 / 鄉鎮 (如: 東京, 羅東)" />
+        <button id="btn-city-search" style="flex-shrink:0;">搜尋</button>
+      </div>
+      <div id="city-search-results" style="margin-bottom:8px;"></div>
+      <div class="small-note" style="font-weight:700;margin-bottom:4px;">已儲存清單：</div>
+      <div id="settings-city-list"></div>
+    </div>
+
+    <!-- 5. Weather Index Reference Tables -->
+    <div class="setting-group">
+      <div class="setting-group-title">氣象指標等級對照說明</div>
+      <div class="small-note" style="font-weight:700;margin-bottom:4px;">空氣品質指標（AQI）</div>
+      <table class="ref-table">
+        <tr><th>數值</th><th>等級</th><th>說明</th></tr>
+        <tr><td>0–50</td><td>良好</td><td>空氣品質令人滿意</td></tr>
+        <tr><td>51–100</td><td>普通</td><td>可正常活動，極敏感族群留意</td></tr>
+        <tr><td>101–150</td><td>對敏感族群不健康</td><td>減少長時間劇烈戶外活動</td></tr>
+        <tr><td>151–200</td><td>對所有族群不健康</td><td>避免劇烈戶外活動</td></tr>
+        <tr><td>201–300</td><td>非常不健康</td><td>減少戶外活動</td></tr>
+        <tr><td>301+</td><td>危害</td><td>應留在室內緊閉門窗</td></tr>
+      </table>
+
+      <div class="small-note" style="font-weight:700;margin-bottom:4px;">紫外線指數（UV）</div>
+      <table class="ref-table">
+        <tr><th>指數</th><th>等級</th><th>防護建議</th></tr>
+        <tr><td>0–2</td><td>低量級</td><td>一般不需特別防護</td></tr>
+        <tr><td>3–5</td><td>中量級</td><td>建議戴帽、太陽眼鏡或防曬</td></tr>
+        <tr><td>6–7</td><td>高量級</td><td>需防曬乳、遮陽傘與長袖</td></tr>
+        <tr><td>8–10</td><td>過量級</td><td>避免正午（10–14時）曝曬</td></tr>
+        <tr><td>11+</td><td>危險級</td><td>盡量待在室內避免陽光直射</td></tr>
+      </table>
+
+      <div class="small-note" style="font-weight:700;margin-bottom:4px;">風速等級對照（蒲福風級／颱風分級）</div>
+      <table class="ref-table">
+        <tr><th>風速 (m/s)</th><th>風級 / 名稱</th><th>現象對照</th></tr>
+        <tr><td>0–1.5</td><td>0–1級 無風／軟風</td><td>煙直上或微偏，幾乎無風感</td></tr>
+        <tr><td>1.6–5.4</td><td>2–3級 輕風／微風</td><td>臉感覺有風，樹葉沙沙作響</td></tr>
+        <tr><td>5.5–10.7</td><td>4–5級 和風／清風</td><td>小樹枝搖動、吹起塵紙</td></tr>
+        <tr><td>10.8–17.1</td><td>6–7級 強風／疾風</td><td>大樹枝搖動、撐傘行走困難</td></tr>
+        <tr><td>17.2–32.6</td><td>8–11級 輕度颱風</td><td>17.2 m/s 起達輕颱標準，步行困難</td></tr>
+        <tr><td>32.7–50.9</td><td>12–15級 中度颱風</td><td>具破壞力，樹枝折斷、建物受損</td></tr>
+        <tr><td>51.0+</td><td>16級+ 強烈颱風</td><td>51 m/s 以上強颱，嚴重破壞力</td></tr>
+      </table>
+    </div>
+
+    <!-- 6. App Version & GitHub OTA Update -->
+    <div class="setting-group">
+      <div class="setting-group-title">App 版本與線上更新（GitHub）</div>
+      <div class="small-note" id="app-ver-note" style="font-weight:700;margin-bottom:6px;">目前版本：v1.1.0 (build 2)</div>
+      <div class="btn-row" style="margin-bottom:6px;">
+        <button id="btn-check-update">檢查 GitHub 更新</button>
+        <button id="btn-do-update" style="display:none;">下載並安裝新版</button>
+      </div>
+      <div class="small-note" id="update-status-note">更新來源：github.com/ahong717/Eink-weather</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const STORAGE_KEY = 'eink_weather_config_v2';
+  const CACHE_KEY = 'eink_weather_cache_v3';
+
+  const CWA_TOWNSHIP_DS = {
+    '臺北市': { d3: 'F-D0047-061', d7: 'F-D0047-063' },
+    '新北市': { d3: 'F-D0047-069', d7: 'F-D0047-071' },
+    '桃園市': { d3: 'F-D0047-005', d7: 'F-D0047-007' },
+    '臺中市': { d3: 'F-D0047-073', d7: 'F-D0047-075' },
+    '臺南市': { d3: 'F-D0047-077', d7: 'F-D0047-079' },
+    '高雄市': { d3: 'F-D0047-065', d7: 'F-D0047-067' }
+  };
+
+  const TW_DISTRICTS = {
+    '臺北市': [
+      { z: '100', n: '中正區', lat: 25.0324, lon: 121.5183 }, { z: '103', n: '大同區', lat: 25.0634, lon: 121.5130 },
+      { z: '104', n: '中山區', lat: 25.0685, lon: 121.5381 }, { z: '105', n: '松山區', lat: 25.0542, lon: 121.5576 },
+      { z: '106', n: '大安區', lat: 25.0264, lon: 121.5436 }, { z: '108', n: '萬華區', lat: 25.0294, lon: 121.4970 },
+      { z: '110', n: '信義區', lat: 25.0332, lon: 121.5645 }, { z: '111', n: '士林區', lat: 25.0928, lon: 121.5245 },
+      { z: '112', n: '北投區', lat: 25.1324, lon: 121.5013 }, { z: '114', n: '內湖區', lat: 25.0697, lon: 121.5889 },
+      { z: '115', n: '南港區', lat: 25.0553, lon: 121.6068 }, { z: '116', n: '文山區', lat: 24.9898, lon: 121.5704 }
+    ],
+    '新北市': [
+      { z: '220', n: '板橋區', lat: 25.0120, lon: 121.4657 }, { z: '241', n: '三重區', lat: 25.0615, lon: 121.4881 },
+      { z: '235', n: '中和區', lat: 24.9994, lon: 121.4988 }, { z: '234', n: '永和區', lat: 25.0080, lon: 121.5159 },
+      { z: '242', n: '新莊區', lat: 25.0359, lon: 121.4504 }, { z: '231', n: '新店區', lat: 24.9675, lon: 121.5417 },
+      { z: '238', n: '樹林區', lat: 24.9933, lon: 121.4205 }, { z: '239', n: '鶯歌區', lat: 24.9554, lon: 121.3542 },
+      { z: '237', n: '三峽區', lat: 24.9343, lon: 121.3690 }, { z: '251', n: '淡水區', lat: 25.1694, lon: 121.4408 },
+      { z: '221', n: '汐止區', lat: 25.0621, lon: 121.6423 }, { z: '224', n: '瑞芳區', lat: 25.1089, lon: 121.8065 },
+      { z: '236', n: '土城區', lat: 24.9722, lon: 121.4434 }, { z: '247', n: '蘆洲區', lat: 25.0849, lon: 121.4737 },
+      { z: '248', n: '五股區', lat: 25.0827, lon: 121.4381 }, { z: '243', n: '泰山區', lat: 25.0588, lon: 121.4308 },
+      { z: '244', n: '林口區', lat: 25.0775, lon: 121.3916 }, { z: '222', n: '深坑區', lat: 25.0023, lon: 121.6158 },
+      { z: '208', n: '金山區', lat: 25.2216, lon: 121.6373 }, { z: '207', n: '萬里區', lat: 25.1795, lon: 121.6889 }
+    ],
+    '桃園市': [
+      { z: '330', n: '桃園區', lat: 24.9936, lon: 121.3010 }, { z: '320', n: '中壢區', lat: 24.9537, lon: 121.2257 },
+      { z: '324', n: '平鎮區', lat: 24.9457, lon: 121.2183 }, { z: '334', n: '八德區', lat: 24.9286, lon: 121.2846 },
+      { z: '326', n: '楊梅區', lat: 24.9075, lon: 121.1459 }, { z: '338', n: '蘆竹區', lat: 25.0456, lon: 121.2927 },
+      { z: '335', n: '大溪區', lat: 24.8805, lon: 121.2869 }, { z: '333', n: '龜山區', lat: 24.9926, lon: 121.3377 }
+    ],
+    '臺中市': [
+      { z: '407', n: '西屯區', lat: 24.1628, lon: 120.6416 }, { z: '406', n: '北屯區', lat: 24.1823, lon: 120.6860 },
+      { z: '408', n: '南屯區', lat: 24.1387, lon: 120.6426 }, { z: '403', n: '西區', lat: 24.1422, lon: 120.6656 },
+      { z: '404', n: '北區', lat: 24.1574, lon: 120.6820 }, { z: '420', n: '豐原區', lat: 24.2522, lon: 120.7200 },
+      { z: '412', n: '大里區', lat: 24.0994, lon: 120.6776 }, { z: '433', n: '沙鹿區', lat: 24.2332, lon: 120.5656 }
+    ],
+    '臺南市': [
+      { z: '701', n: '東區', lat: 22.9806, lon: 120.2241 }, { z: '700', n: '中西區', lat: 22.9922, lon: 120.1972 },
+      { z: '710', n: '永康區', lat: 23.0260, lon: 120.2571 }, { z: '708', n: '安平區', lat: 22.9989, lon: 120.1645 },
+      { z: '730', n: '新營區', lat: 23.3103, lon: 120.3167 }, { z: '741', n: '善化區', lat: 23.1322, lon: 120.2966 }
+    ],
+    '高雄市': [
+      { z: '813', n: '左營區', lat: 22.6889, lon: 120.2947 }, { z: '804', n: '鼓山區', lat: 22.6525, lon: 120.2788 },
+      { z: '807', n: '三民區', lat: 22.6480, lon: 120.3227 }, { z: '802', n: '苓雅區', lat: 22.6219, lon: 120.3130 },
+      { z: '806', n: '前鎮區', lat: 22.5877, lon: 120.3156 }, { z: '830', n: '鳳山區', lat: 22.6273, lon: 120.3568 }
+    ],
+    '基隆市': [{ z: '200', n: '仁愛區', lat: 25.1283, lon: 121.7419 }, { z: '202', n: '中正區', lat: 25.1465, lon: 121.7697 }],
+    '新竹市': [{ z: '300', n: '東區', lat: 24.8015, lon: 120.9718 }],
+    '新竹縣': [{ z: '302', n: '竹北市', lat: 24.8387, lon: 121.0177 }, { z: '310', n: '竹東鎮', lat: 24.7366, lon: 121.0878 }],
+    '宜蘭縣': [{ z: '260', n: '宜蘭市', lat: 24.7570, lon: 121.7530 }, { z: '265', n: '羅東鎮', lat: 24.6770, lon: 121.7669 }],
+    '花蓮縣': [{ z: '970', n: '花蓮市', lat: 23.9769, lon: 121.6044 }, { z: '973', n: '吉安鄉', lat: 23.9722, lon: 121.5647 }]
+  };
+
+  const DEFAULT_CITIES = [
+    { id: 'tp_daan', name: '台北市 大安區', cwaCounty: '臺北市', cwaDistrict: '大安區', lat: 25.0264, lon: 121.5436 },
+    { id: 'tp_xinyi', name: '台北市 信義區', cwaCounty: '臺北市', cwaDistrict: '信義區', lat: 25.0332, lon: 121.5645 },
+    { id: 'ntp_banqiao', name: '新北市 板橋區', cwaCounty: '新北市', cwaDistrict: '板橋區', lat: 25.0120, lon: 121.4657 },
+    { id: 'ntp_xindian', name: '新北市 新店區', cwaCounty: '新北市', cwaDistrict: '新店區', lat: 24.9675, lon: 121.5417 },
+    { id: 'ntp_tamsui', name: '新北市 淡水區', cwaCounty: '新北市', cwaDistrict: '淡水區', lat: 25.1694, lon: 121.4408 },
+    { id: 'ty_zhongli', name: '桃園市 中壢區', cwaCounty: '桃園市', cwaDistrict: '中壢區', lat: 24.9537, lon: 121.2257 },
+    { id: 'tc_xitun', name: '台中市 西屯區', cwaCounty: '臺中市', cwaDistrict: '西屯區', lat: 24.1628, lon: 120.6416 },
+    { id: 'kh_zuoying', name: '高雄市 左營區', cwaCounty: '高雄市', cwaDistrict: '左營區', lat: 22.6889, lon: 120.2947 }
+  ];
+
+  const DEFAULT_SECTIONS = [
+    { id: 'hourly', name: '逐時預報', enabled: true },
+    { id: 'daily', name: '未來預報', enabled: true },
+    { id: 'compact', name: '精簡資訊卡片', enabled: true }
+  ];
+
+  const DEFAULT_METRICS = [
+    { id: 'aqi', name: '空氣品質', enabled: true, isDefault: true },
+    { id: 'humidity', name: '濕度', enabled: true, isDefault: true },
+    { id: 'uv', name: '紫外線', enabled: true, isDefault: true },
+    { id: 'wind', name: '風向', enabled: true, isDefault: true },
+    { id: 'feels', name: '體感溫度', enabled: false, isDefault: false },
+    { id: 'pm25', name: 'PM2.5', enabled: false, isDefault: false },
+    { id: 'precip', name: '目前降雨量', enabled: false, isDefault: false },
+    { id: 'pressure', name: '大氣壓力', enabled: false, isDefault: false },
+    { id: 'cloud', name: '雲量', enabled: false, isDefault: false },
+    { id: 'visibility', name: '能見度', enabled: false, isDefault: false },
+    { id: 'sun', name: '日出 / 日落', enabled: false, isDefault: false }
+  ];
+
+  const DEFAULT_CONFIG = {
+    source: 'openmeteo', // 'openmeteo' | 'cwa'
+    cwaKey: '',
+    refreshHours: 1.5,
+    keepScreenOn: true,
+    keepAliveService: true,
+    autoLockscreen: false,
+    orientation: 'auto', // 'auto' | 'portrait' | 'landscape'
+    layoutMode: 'stacked', // 'split' | 'stacked'
+    hourlyStep: 1, // 1 | 3
+    dailyDays: 7,
+    activeCityId: 'tp_daan',
+    cities: DEFAULT_CITIES,
+    sections: DEFAULT_SECTIONS,
+    metricsOrder: DEFAULT_METRICS
+  };
+
+  let config = loadConfig();
+  let weatherCache = loadCache();
+  let hourlyPage = 0;
+  let touchStartX = 0;
+
+  // Native HTTP Bridge
+  const pendingHttp = {};
+  let reqSeq = 1;
+  window.__onNativeHttp = function(reqId, ok, status, body) {
+    const cb = pendingHttp[reqId];
+    if (cb) {
+      delete pendingHttp[reqId];
+      cb(ok, status, body);
+    }
+  };
+
+  function httpGet(url) {
+    return new Promise((resolve, reject) => {
+      if (window.AndroidBridge && window.AndroidBridge.httpGet) {
+        const id = 'req_' + (reqSeq++);
+        pendingHttp[id] = (ok, status, body) => {
+          if (ok) resolve(body);
+          else reject(new Error('HTTP ' + status + ': ' + body));
+        };
+        window.AndroidBridge.httpGet(id, url);
+      } else {
+        fetch(url).then(r => {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.text();
+        }).then(resolve).catch(reject);
+      }
+    });
+  }
+
+  function loadConfig() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (!parsed._migrated15) {
+          parsed.refreshHours = 1.5;
+          parsed._migrated15 = true;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+        }
+        if (!parsed._migratedSpace && Array.isArray(parsed.cities)) {
+          parsed.cities.forEach(c => {
+            if (c.cwaCounty && c.cwaDistrict) {
+              c.name = c.cwaCounty.replace('臺', '台') + ' ' + c.cwaDistrict;
+            }
+          });
+          parsed._migratedSpace = true;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+        }
+        if (!parsed._migratedV3) {
+          parsed.layoutMode = parsed.layoutMode || 'split';
+          parsed.dailyDays = parsed.dailyDays || 7;
+          parsed.hourlyStep = parsed.hourlyStep || 1;
+          parsed.sections = JSON.parse(JSON.stringify(DEFAULT_SECTIONS));
+          parsed.metricsOrder = JSON.parse(JSON.stringify(DEFAULT_METRICS));
+          parsed._migratedV3 = true;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+        }
+        if (!parsed._migratedV4) {
+          parsed.orientation = parsed.orientation || 'auto';
+          parsed.layoutMode = 'stacked';
+          parsed.sections = JSON.parse(JSON.stringify(DEFAULT_SECTIONS));
+          parsed._migratedV4 = true;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+        }
+        const mergedMetrics = Array.isArray(parsed.metricsOrder) && parsed.metricsOrder.length ? parsed.metricsOrder : JSON.parse(JSON.stringify(DEFAULT_METRICS));
+        const existM = new Set(mergedMetrics.map(x => x.id));
+        DEFAULT_METRICS.forEach(m => { if (!existM.has(m.id)) mergedMetrics.push(Object.assign({}, m)); });
+        return Object.assign({}, DEFAULT_CONFIG, parsed, {
+          cities: Array.isArray(parsed.cities) && parsed.cities.length ? parsed.cities : DEFAULT_CITIES,
+          sections: Array.isArray(parsed.sections) && parsed.sections.length ? parsed.sections.filter(s => s.id !== 'metrics') : JSON.parse(JSON.stringify(DEFAULT_SECTIONS)),
+          metricsOrder: mergedMetrics
+        });
+      }
+    } catch (e) {}
+    return JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+  }
+
+  function saveConfig() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+  }
+
+  function loadCache() {
+    try {
+      const raw = localStorage.getItem(CACHE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) { return {}; }
+  }
+
+  function saveCache() {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(weatherCache));
+  }
+
+  function getActiveCity() {
+    return config.cities.find(c => c.id === config.activeCityId) || config.cities[0];
+  }
+
+  let statusHideTimer = null;
+  function showStatus(msg, opts) {
+    const el = document.getElementById('status-banner');
+    if (statusHideTimer) {
+      clearTimeout(statusHideTimer);
+      statusHideTimer = null;
+    }
+    el.classList.remove('flash-done');
+    if (!msg) {
+      el.classList.remove('show');
+      el.textContent = '';
+    } else {
+      el.textContent = msg;
+      el.classList.add('show');
+      if (opts && opts.flashAndHide) {
+        void el.offsetWidth;
+        el.classList.add('flash-done');
+        statusHideTimer = setTimeout(() => {
+          showStatus('');
+        }, 1100);
+      }
+    }
+  }
+
+  // Pure Black Stroke SVG Icons
+  function getWeatherSvg(kind) {
+    const s = 'stroke="#000000" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+    switch (kind) {
+      case 'sun':
+        return `<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="5" ${s}/><path d="M16 4v3M16 25v3M4 16h3M25 16h3M7.5 7.5l2.2 2.2M22.3 22.3l2.2 2.2M24.5 7.5l-2.2 2.2M9.7 22.3l-2.2 2.2" ${s}/></svg>`;
+      case 'partly':
+        return `<svg viewBox="0 0 32 32"><circle cx="12" cy="12" r="4" ${s}/><path d="M12 4v2M4 12h2M6.3 6.3l1.5 1.5M17.7 6.3l-1.5 1.5" ${s}/><path d="M10 25h14a4 4 0 0 0 .5-7.9A5.5 5.5 0 0 0 13.8 16a4.5 4.5 0 0 0-3.8 9z" fill="#FFFFFF" stroke="#000000" stroke-width="2" stroke-linejoin="round"/></svg>`;
+      case 'cloud':
+        return `<svg viewBox="0 0 32 32"><path d="M9 24h15a4.5 4.5 0 0 0 .5-8.9A6 6 0 0 0 13 13.5a5 5 0 0 0-4 10.5z" ${s}/></svg>`;
+      case 'fog':
+        return `<svg viewBox="0 0 32 32"><path d="M8 18h16a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.5-1.5A4.5 4.5 0 0 0 8 18z" ${s}/><path d="M6 22h20M8 26h16" ${s}/></svg>`;
+      case 'rain':
+        return `<svg viewBox="0 0 32 32"><path d="M9 19h15a4 4 0 0 0 .4-7.9A5.5 5.5 0 0 0 13.6 9.5 4.5 4.5 0 0 0 9 19z" ${s}/><path d="M11 23l-1.5 4M16 23l-1.5 4M21 23l-1.5 4" ${s}/></svg>`;
+      case 'thunder':
+        return `<svg viewBox="0 0 32 32"><path d="M9 18h15a4 4 0 0 0 .4-7.9A5.5 5.5 0 0 0 13.6 8.5 4.5 4.5 0 0 0 9 18z" ${s}/><path d="M17 19l-3 5h4l-2 5" ${s}/></svg>`;
+      case 'snow':
+        return `<svg viewBox="0 0 32 32"><path d="M9 18h15a4 4 0 0 0 .4-7.9A5.5 5.5 0 0 0 13.6 8.5 4.5 4.5 0 0 0 9 18z" ${s}/><path d="M11 23v4M9 25h4M21 23v4M19 25h4" ${s}/></svg>`;
+      default:
+        return `<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="6" ${s}/></svg>`;
+    }
+  }
+
+  function wmoToInfo(code) {
+    if (code === 0) return { text: '晴朗', icon: 'sun' };
+    if (code <= 2) return { text: '晴時多雲', icon: 'partly' };
+    if (code === 3) return { text: '陰天', icon: 'cloud' };
+    if (code === 45 || code === 48) return { text: '有霧', icon: 'fog' };
+    if (code >= 51 && code <= 67) return { text: '陣雨', icon: 'rain' };
+    if (code >= 71 && code <= 77) return { text: '降雪', icon: 'snow' };
+    if (code >= 80 && code <= 82) return { text: '短暫陣雨', icon: 'rain' };
+    if (code >= 95) return { text: '雷雨', icon: 'thunder' };
+    return { text: '多雲', icon: 'cloud' };
+  }
+
+  function cwaTextToIcon(wx) {
+    if (!wx) return 'cloud';
+    if (wx.includes('雷')) return 'thunder';
+    if (wx.includes('雨')) return 'rain';
+    if (wx.includes('霧')) return 'fog';
+    if (wx.includes('雪')) return 'snow';
+    if (wx.includes('晴') && wx.includes('雲')) return 'partly';
+    if (wx.includes('晴')) return 'sun';
+    return 'cloud';
+  }
+
+  function degToDir(deg) {
+    if (deg == null || isNaN(deg)) return '--';
+    const dirs = ['北', '東北', '東', '東南', '南', '西南', '西', '西北'];
+    return dirs[Math.round(((deg % 360) / 45)) % 8] + '風';
+  }
+
+  function aqiLabel(aqi) {
+    if (aqi == null) return '--';
+    if (aqi <= 50) return '良好';
+    if (aqi <= 100) return '普通';
+    if (aqi <= 150) return '對敏感族群不健康';
+    if (aqi <= 200) return '不健康';
+    return '危害';
+  }
+
+  function uvLabel(uv) {
+    if (uv == null) return '--';
+    if (uv <= 2) return '低量級';
+    if (uv <= 5) return '中量級';
+    if (uv <= 7) return '高量級';
+    if (uv <= 10) return '過量級';
+    return '危險級';
+  }
+
+  // Fetch Open-Meteo
+  async function fetchOpenMeteo(city) {
+    const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}` +
+      `&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m,dew_point_2m` +
+      `&hourly=temperature_2m,precipitation_probability,weather_code,visibility` +
+      `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,sunrise,sunset` +
+      `&wind_speed_unit=ms&timezone=auto&forecast_days=7`;
+    const aqiUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${city.lat}&longitude=${city.lon}&current=us_aqi,pm2_5,uv_index&timezone=auto`;
+
+    const [wxRaw, aqiRaw] = await Promise.all([
+      httpGet(wxUrl),
+      httpGet(aqiUrl).catch(() => '{}')
+    ]);
+    const wx = JSON.parse(wxRaw);
+    const aqi = JSON.parse(aqiRaw || '{}');
+
+    const cur = wx.current || {};
+    const curInfo = wmoToInfo(cur.weather_code);
+    const nowIso = cur.time || '';
+    const hourlyTimes = (wx.hourly && wx.hourly.time) || [];
+    let startIdx = hourlyTimes.findIndex(t => t >= nowIso.slice(0, 13));
+    if (startIdx < 0) startIdx = 0;
+
+    const hourly = [];
+    const fromIdx = Math.max(0, startIdx - 12);
+    for (let i = fromIdx; i < Math.min(startIdx + 24, hourlyTimes.length); i++) {
+      const info = wmoToInfo(wx.hourly.weather_code[i]);
+      hourly.push({
+        ts: new Date(hourlyTimes[i]).getTime(),
+        time: hourlyTimes[i].slice(11, 16),
+        temp: Math.round(wx.hourly.temperature_2m[i]),
+        pop: wx.hourly.precipitation_probability[i] ?? 0,
+        icon: info.icon
+      });
+    }
+
+    const dailyTimes = (wx.daily && wx.daily.time) || [];
+    const daily = dailyTimes.map((d, i) => {
+      const info = wmoToInfo(wx.daily.weather_code[i]);
+      return {
+        date: d,
+        icon: info.icon,
+        min: Math.round(wx.daily.temperature_2m_min[i]),
+        max: Math.round(wx.daily.temperature_2m_max[i]),
+        pop: wx.daily.precipitation_probability_max[i] ?? 0
+      };
+    });
+
+    const curPop = (wx.hourly && wx.hourly.precipitation_probability && wx.hourly.precipitation_probability[startIdx] != null)
+      ? wx.hourly.precipitation_probability[startIdx]
+      : (daily.length ? daily[0].pop : 0);
+    const visMeters = wx.hourly && wx.hourly.visibility ? wx.hourly.visibility[startIdx] : null;
+
+    return {
+      sourceName: 'Open-Meteo',
+      updatedAt: Date.now(),
+      current: {
+        temp: Math.round(cur.temperature_2m),
+        feels: Math.round(cur.apparent_temperature),
+        cond: curInfo.text,
+        icon: curInfo.icon,
+        pop: curPop,
+        humidity: Math.round(cur.relative_humidity_2m),
+        dewPoint: cur.dew_point_2m != null ? Math.round(cur.dew_point_2m) : '--',
+        windDir: degToDir(cur.wind_direction_10m),
+        windSpeed: cur.wind_speed_10m != null ? Number(cur.wind_speed_10m).toFixed(1) : '--',
+        aqi: aqi.current && aqi.current.us_aqi != null ? Math.round(aqi.current.us_aqi) : null,
+        pm25: aqi.current && aqi.current.pm2_5 != null ? Math.round(aqi.current.pm2_5) : null,
+        precip: cur.precipitation != null ? Number(cur.precipitation).toFixed(1) : null,
+        pressure: cur.surface_pressure != null ? Math.round(cur.surface_pressure) : null,
+        cloud: cur.cloud_cover != null ? Math.round(cur.cloud_cover) : null,
+        visibility: visMeters != null ? Number((visMeters / 1000).toFixed(1)) : null,
+        sunrise: wx.daily && wx.daily.sunrise && wx.daily.sunrise[0] ? wx.daily.sunrise[0].slice(11, 16) : null,
+        sunset: wx.daily && wx.daily.sunset && wx.daily.sunset[0] ? wx.daily.sunset[0].slice(11, 16) : null,
+        uv: (aqi.current && aqi.current.uv_index != null)
+          ? Number(aqi.current.uv_index).toFixed(1)
+          : (wx.daily && wx.daily.uv_index_max ? Number(wx.daily.uv_index_max[0]).toFixed(1) : null)
+      },
+      hourly,
+      daily,
+      alerts: []
+    };
+  }
+
+  // Fetch CWA Alerts (W-C0034-001, W-C0034-005, W-C0033-001)
+  async function fetchCwaAlerts(apiKey, countyName) {
+    if (!apiKey) return [];
+    const alerts = [];
+    const keyParam = encodeURIComponent(apiKey);
+    const urls = [
+      { id: 'W-C0034-005', url: `https://opendata.cwa.gov.tw/api/v1/rest/datastore/W-C0034-005?Authorization=${keyParam}` },
+      { id: 'W-C0034-001', url: `https://opendata.cwa.gov.tw/api/v1/rest/datastore/W-C0034-001?Authorization=${keyParam}` },
+      { id: 'W-C0033-001', url: `https://opendata.cwa.gov.tw/api/v1/rest/datastore/W-C0033-001?Authorization=${keyParam}` }
+    ];
+
+    const results = await Promise.all(urls.map(u => httpGet(u.url).catch(() => null)));
+
+    // W-C0034-005 & W-C0034-001 (Typhoon) - only show if latest fix/init/valid time is within 24h
+    const nowMs = Date.now();
+    const maxAgeMs = 24 * 3600 * 1000;
+    for (let idx = 0; idx < 2; idx++) {
+      if (!results[idx]) continue;
+      try {
+        const json = JSON.parse(results[idx]);
+        const tc = json.records && (json.records.tropicalCyclones || json.records.TropicalCyclones);
+        const list = tc && (tc.tropicalCyclone || tc.TropicalCyclone);
+        if (Array.isArray(list) && list.length > 0) {
+          list.forEach(item => {
+            // Only show if analysisData.fix has a recent observation within 24 hours
+            let latestStr = '';
+            let latestMs = 0;
+            const ad = item.analysisData || item.AnalysisData;
+            const fixes = ad && (ad.fix || ad.Fix);
+            if (Array.isArray(fixes)) {
+              fixes.forEach(f => {
+                const tStr = f.fixTime || f.FixTime || f.DateTime || f.dateTime;
+                if (tStr) {
+                  const ms = Date.parse(tStr);
+                  if (!isNaN(ms) && ms > latestMs) {
+                    latestMs = ms;
+                    latestStr = tStr;
+                  }
+                }
+              });
+            }
+            if (latestMs > 0 && (nowMs - latestMs) <= maxAgeMs) {
+              const name = item.cwaTyphoonName || item.CwaTyphoonName || item.typhoonName || item.TyphoonName || '颱風警報/消息';
+              const timeLabel = latestStr ? latestStr.slice(0, 16).replace('T', ' ') : '';
+              alerts.push({ title: `颱風動態：${name}`, desc: `資料集 ${urls[idx].id} · 定位時間 ${timeLabel}` });
+            }
+          });
+        }
+      } catch (e) {}
+    }
+
+    // W-C0033-001 (Weather Hazards)
+    if (results[2]) {
+      try {
+        const json = JSON.parse(results[2]);
+        const locs = (json.records && json.records.location) || [];
+        locs.forEach(loc => {
+          const locName = loc.locationName || '';
+          const matchCounty = !countyName || locName.includes(countyName) || countyName.includes(locName);
+          const hazards = (loc.hazardConditions && loc.hazardConditions.hazards) || [];
+          if (matchCounty && Array.isArray(hazards) && hazards.length > 0) {
+            hazards.forEach(h => {
+              const vt = h.validTime || {};
+              if (vt.endTime) {
+                const endMs = Date.parse(vt.endTime);
+                if (!isNaN(endMs) && endMs < nowMs) return;
+              }
+              const info = h.info || {};
+              const phen = info.phenomena || '天氣警特報';
+              const sig = info.significance || '';
+              alerts.push({ title: `${locName} ${phen}${sig}`, desc: '中央氣象署 W-C0033-001' });
+            });
+          }
+        });
+      } catch (e) {}
+    }
+    return alerts;
+  }
+
+  // Fetch CWA Weather + fallback Open-Meteo AQI/UV
+  async function fetchCwaWeather(city) {
+    const key = config.cwaKey.trim();
+    if (!key) throw new Error('尚未設定 CWA API Key');
+    const county = city.cwaCounty || city.name;
+    if (!county) throw new Error('此城市無台灣縣市名稱，請切換至 Open-Meteo');
+
+    const encKey = encodeURIComponent(key);
+    const encCounty = encodeURIComponent(county);
+    const ds = city.cwaDistrict && CWA_TOWNSHIP_DS[county] ? CWA_TOWNSHIP_DS[county] : null;
+    const ds3 = ds ? ds.d3 : 'F-D0047-089';
+    const ds7 = ds ? ds.d7 : 'F-D0047-091';
+    const encFDLoc = encodeURIComponent(ds ? city.cwaDistrict : county);
+
+    const url36 = `https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-C0032-001?Authorization=${encKey}&locationName=${encCounty}`;
+    const url3d = `https://opendata.cwa.gov.tw/api/v1/rest/datastore/${ds3}?Authorization=${encKey}&LocationName=${encFDLoc}`;
+    const url7d = `https://opendata.cwa.gov.tw/api/v1/rest/datastore/${ds7}?Authorization=${encKey}&LocationName=${encFDLoc}`;
+    const aqiUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${city.lat}&longitude=${city.lon}&current=us_aqi,uv_index&timezone=auto`;
+
+    const [raw36, raw3d, raw7d, aqiRaw, alerts] = await Promise.all([
+      httpGet(url36),
+      httpGet(url3d).catch(() => null),
+      httpGet(url7d).catch(() => null),
+      httpGet(aqiUrl).catch(() => '{}'),
+      fetchCwaAlerts(key, county).catch(() => [])
+    ]);
+
+    const d36 = JSON.parse(raw36);
+    if (d36.success === 'false' || d36.success === false) {
+      throw new Error('CWA API 驗證失敗，請檢查授權碼');
+    }
+
+    const loc36 = d36.records && d36.records.location && d36.records.location[0];
+    if (!loc36) throw new Error(`CWA 查無「${county}」資料`);
+
+    const getElem36 = (name) => {
+      const el = (loc36.weatherElement || []).find(e => e.elementName === name);
+      return el && el.time && el.time[0] && el.time[0].parameter ? el.time[0].parameter.parameterName : '';
+    };
+
+    const wxText = getElem36('Wx') || '多雲';
+    const pop36 = parseInt(getElem36('PoP') || '0', 10);
+    const minT36 = parseInt(getElem36('MinT') || '20', 10);
+    const maxT36 = parseInt(getElem36('MaxT') || '25', 10);
+
+    // Helper for F-D0047-089 / 091 (handles both PascalCase and camelCase)
+    function extractFDLoc(rawStr) {
+      if (!rawStr) return null;
+      const j = JSON.parse(rawStr);
+      const recs = j.records || {};
+      const locsArr = recs.Locations || recs.locations || [];
+      const firstGroup = locsArr[0] || {};
+      const locList = firstGroup.Location || firstGroup.location || [];
+      return locList[0] || null;
+    }
+
+    function getFDElements(locObj) {
+      if (!locObj) return [];
+      return locObj.WeatherElement || locObj.weatherElement || [];
+    }
+
+    function getFDVal(el, idx) {
+      if (!el) return null;
+      const times = el.Time || el.time || [];
+      const t = times[idx];
+      if (!t) return null;
+      const ev = (t.ElementValue || t.elementValue || [])[0] || {};
+      return ev;
+    }
+
+    // Parse 3-day 3-hourly (F-D0047-089)
+    const loc3d = extractFDLoc(raw3d);
+    const elems3d = getFDElements(loc3d);
+    const findEl = (elems, keywords) => elems.find(e => {
+      const n = (e.ElementName || e.elementName || '');
+      return keywords.some(k => n.includes(k));
+    });
+
+    const elT = findEl(elems3d, ['溫度', 'T']);
+    const elAT = findEl(elems3d, ['體感溫度', 'AT']);
+    const elRH = findEl(elems3d, ['相對濕度', 'RH']);
+    const elTd = findEl(elems3d, ['露點溫度', 'Td']);
+    const elWS = findEl(elems3d, ['風速', 'WS']);
+    const elWD = findEl(elems3d, ['風向', 'WD']);
+    const elPoP = findEl(elems3d, ['降雨機率', 'PoP']);
+    const elWx3d = findEl(elems3d, ['天氣現象', 'Wx']);
+
+    const firstVal = (el, keys) => {
+      const ev = getFDVal(el, 0);
+      if (!ev) return null;
+      for (const k of keys) {
+        if (ev[k] != null && ev[k] !== '') return ev[k];
+      }
+      const vals = Object.values(ev);
+      return vals.length ? vals[0] : null;
+    };
+
+    const curTemp = firstVal(elT, ['Temperature', 'value']) ?? Math.round((minT36 + maxT36) / 2);
+    const curFeels = firstVal(elAT, ['ApparentTemperature', 'value']) ?? curTemp;
+    const curRH = firstVal(elRH, ['RelativeHumidity', 'value']) ?? '--';
+    const curTd = firstVal(elTd, ['DewPoint', 'value']) ?? '--';
+    const curWS = firstVal(elWS, ['WindSpeed', 'value']) ?? '--';
+    const curWD = firstVal(elWD, ['WindDirection', 'value']) ?? '--';
+
+    function getFDValByTime(el, targetDt, fallbackIdx) {
+      if (!el) return null;
+      const times = el.Time || el.time || [];
+      if (targetDt) {
+        const match = times.find(t => (t.DataTime || t.StartTime || t.dataTime || t.startTime || '') === targetDt);
+        if (match) {
+          const ev = match.ElementValue || match.elementValue || [];
+          return Array.isArray(ev) ? (ev[0] || null) : ev;
+        }
+      }
+      return getFDVal(el, fallbackIdx);
+    }
+
+    function parsePopVal(raw) {
+      if (raw == null) return null;
+      const s = String(raw).trim();
+      if (!s || s === '-') return null;
+      const n = Number(s);
+      return isNaN(n) ? null : Math.round(n);
+    }
+
+    const hourly = [];
+    if (elT) {
+      const times = elT.Time || elT.time || [];
+      for (let i = 0; i < Math.min(times.length, 36); i++) {
+        const dt = times[i].DataTime || times[i].StartTime || times[i].dataTime || times[i].startTime || '';
+        const tEv = getFDVal(elT, i);
+        const pEv = getFDValByTime(elPoP, dt, i);
+        const wEv = getFDValByTime(elWx3d, dt, i);
+        const tVal = tEv ? (tEv.Temperature ?? Object.values(tEv)[0]) : curTemp;
+        const pRaw = pEv ? (pEv.ProbabilityOfPrecipitation ?? Object.values(pEv)[0]) : null;
+        const wVal = wEv ? (wEv.Weather ?? Object.values(wEv)[0]) : wxText;
+        hourly.push({
+          ts: dt ? new Date(dt).getTime() : null,
+          time: dt.slice(11, 16) || ('+' + (i * 3) + 'h'),
+          temp: Math.round(Number(tVal)),
+          pop: parsePopVal(pRaw),
+          icon: cwaTextToIcon(String(wVal))
+        });
+      }
+    }
+
+    // Parse 7-day (F-D0047-091)
+    const loc7d = extractFDLoc(raw7d);
+    const elems7d = getFDElements(loc7d);
+    const elMax7 = findEl(elems7d, ['最高溫度', 'MaxT']);
+    const elMin7 = findEl(elems7d, ['最低溫度', 'MinT']);
+    const elPoP7 = findEl(elems7d, ['降雨機率', 'PoP']);
+    const elWx7 = findEl(elems7d, ['天氣現象', 'Wx']);
+
+    const dailyMap = {};
+    if (elMax7) {
+      const times = elMax7.Time || elMax7.time || [];
+      times.forEach((t, i) => {
+        const fullDt = t.StartTime || t.startTime || '';
+        const dt = fullDt.slice(0, 10);
+        if (!dt) return;
+        const maxEv = getFDVal(elMax7, i);
+        const minEv = getFDValByTime(elMin7, fullDt, i);
+        const popEv = getFDValByTime(elPoP7, fullDt, i);
+        const wxEv = getFDValByTime(elWx7, fullDt, i);
+        const maxV = maxEv ? Number(maxEv.MaxTemperature ?? Object.values(maxEv)[0]) : maxT36;
+        const minV = minEv ? Number(minEv.MinTemperature ?? Object.values(minEv)[0]) : minT36;
+        const popRaw = popEv ? (popEv.ProbabilityOfPrecipitation ?? Object.values(popEv)[0]) : null;
+        const popV = parsePopVal(popRaw);
+        const wxV = wxEv ? String(wxEv.Weather ?? Object.values(wxEv)[0]) : wxText;
+
+        if (!dailyMap[dt]) {
+          dailyMap[dt] = { date: dt, min: minV, max: maxV, pop: popV, icon: cwaTextToIcon(wxV) };
+        } else {
+          dailyMap[dt].min = Math.min(dailyMap[dt].min, minV);
+          dailyMap[dt].max = Math.max(dailyMap[dt].max, maxV);
+          if (popV != null) {
+            dailyMap[dt].pop = dailyMap[dt].pop == null ? popV : Math.max(dailyMap[dt].pop, popV);
+          }
+        }
+      });
+    }
+    const daily = Object.values(dailyMap).slice(0, 7).map(d => ({
+      date: d.date,
+      min: Math.round(d.min),
+      max: Math.round(d.max),
+      pop: d.pop != null ? Math.round(d.pop) : null,
+      icon: d.icon
+    }));
+
+    const aqi = JSON.parse(aqiRaw || '{}');
+
+    return {
+      sourceName: 'CWA 中央氣象署',
+      updatedAt: Date.now(),
+      current: {
+        temp: Math.round(Number(curTemp)),
+        feels: Math.round(Number(curFeels)),
+        cond: wxText,
+        icon: cwaTextToIcon(wxText),
+        pop: pop36,
+        humidity: curRH,
+        dewPoint: curTd,
+        windDir: curWD,
+        windSpeed: curWS,
+        aqi: aqi.current && aqi.current.us_aqi != null ? Math.round(aqi.current.us_aqi) : null,
+        uv: aqi.current && aqi.current.uv_index != null ? Number(aqi.current.uv_index).toFixed(1) : null
+      },
+      hourly,
+      daily,
+      alerts
+    };
+  }
+
+  async function refreshWeather(force = false) {
+    const city = getActiveCity();
+    const cacheKey = `${config.source}:${city.id}`;
+    const cached = weatherCache[cacheKey];
+
+    if (!force && cached && config.refreshHours > 0) {
+      const ageHours = (Date.now() - cached.updatedAt) / 3600000;
+      if (ageHours < config.refreshHours) {
+        renderWeather(cached, false);
+        return;
+      }
+    }
+
+    showStatus('更新天氣資料中...');
+    try {
+      let data;
+      if (config.source === 'cwa') {
+        data = await fetchCwaWeather(city);
+      } else {
+        data = await fetchOpenMeteo(city);
+        if (config.cwaKey.trim() && city.cwaCounty) {
+          data.alerts = await fetchCwaAlerts(config.cwaKey.trim(), city.cwaCounty).catch(() => []);
+        }
+      }
+      weatherCache[cacheKey] = data;
+      saveCache();
+      renderWeather(data, false);
+      showStatus('天氣資料更新完成', { flashAndHide: true });
+    } catch (err) {
+      const msg = (err && err.message) ? String(err.message) : '';
+      const isNet = /UnknownHost|ConnectException|SocketTimeout|Network|Failed to fetch|HTTP 0/i.test(msg);
+      if (cached) {
+        showStatus(isNet ? '無法連線網路，顯示離線快取' : '更新失敗，顯示離線快取');
+        renderWeather(cached, true);
+      } else {
+        showStatus(isNet ? '無法連線網路，請檢查 Wi-Fi' : '資料載入失敗，請稍後重試');
+      }
+    }
+  }
+
+  function formatDateLabel(dateStr, idx) {
+    if (idx === 0) return '今天 ' + dateStr.slice(5).replace('-', '/');
+    const d = new Date(dateStr + 'T00:00:00');
+    const days = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+    return days[d.getDay()] + ' ' + dateStr.slice(5).replace('-', '/');
+  }
+
+  function getMetricCardData(id, c) {
+    switch (id) {
+      case 'aqi':
+        return c.aqi != null ? { label: '空氣品質 (AQI)', val: `${c.aqi}`, sub: aqiLabel(c.aqi) } : null;
+      case 'humidity':
+        return c.humidity != null ? { label: '濕度', val: `${c.humidity}%`, sub: c.dewPoint != null && c.dewPoint !== '--' ? `露點 ${c.dewPoint}°C` : '' } : null;
+      case 'uv':
+        return c.uv != null ? { label: '紫外線 (UV)', val: `${c.uv}`, sub: uvLabel(c.uv) } : null;
+      case 'wind':
+        return c.windDir != null ? { label: '風向', val: `${c.windDir}`, sub: c.windSpeed != null && c.windSpeed !== '--' ? `${c.windSpeed} m/s` : '' } : null;
+      case 'feels':
+        return c.feels != null ? { label: '體感溫度', val: `${c.feels}°`, sub: '體感' } : null;
+      case 'pm25':
+        return c.pm25 != null ? { label: 'PM2.5', val: `${c.pm25}`, sub: 'μg/m³' } : null;
+      case 'precip':
+        return c.precip != null ? { label: '目前降雨量', val: `${c.precip}`, sub: 'mm' } : null;
+      case 'pressure':
+        return c.pressure != null ? { label: '大氣壓力', val: `${c.pressure}`, sub: 'hPa' } : null;
+      case 'cloud':
+        return c.cloud != null ? { label: '雲量', val: `${c.cloud}%`, sub: '覆蓋' } : null;
+      case 'visibility':
+        return c.visibility != null ? { label: '能見度', val: `${c.visibility}`, sub: 'km' } : null;
+      case 'sun':
+        return (c.sunrise && c.sunset) ? { label: '日出 / 日落', val: `${c.sunrise}`, sub: `日落 ${c.sunset}` } : null;
+      default:
+        return null;
+    }
+  }
+
+  function renderMetricCellHtml(id, c) {
+    const d = getMetricCardData(id, c);
+    if (!d) return '';
+    return `
+      <div class="metric-cell">
+        <div class="metric-label">${d.label}</div>
+        <div class="metric-line">
+          <span class="metric-val">${d.val}</span>
+          ${d.sub ? `<span class="metric-sub">${d.sub}</span>` : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  function getHourlyPageSize() {
+    return window.innerHeight > window.innerWidth ? 4 : 8;
+  }
+
+  function findNowHourlyIdx(list, step) {
+    if (!list || !list.length) return 0;
+    const nowMs = Date.now();
+    const stepMs = (step || 1) * 3600 * 1000;
+    const hasTs = list.some(h => h.ts != null && !isNaN(h.ts));
+    if (hasTs) {
+      const idx = list.findIndex(h => h.ts != null && !isNaN(h.ts) && (h.ts + stepMs > nowMs));
+      return idx >= 0 ? idx : Math.max(0, list.length - 1);
+    }
+    const curH = new Date().getHours();
+    const targetH = step === 3 ? Math.floor(curH / 3) * 3 : curH;
+    const limit = Math.min(list.length, 12);
+    for (let i = 0; i < limit; i++) {
+      const hh = parseInt((list[i].time || '').slice(0, 2), 10);
+      if (!isNaN(hh) && hh === targetH) return i;
+    }
+    return 0;
+  }
+
+  function buildHourlyBox(data) {
+    const box = document.createElement('div');
+    box.className = 'section';
+    const rawHourly = data.hourly || [];
+    const step = config.hourlyStep || 1;
+    let list = rawHourly;
+    if (step === 3) {
+      const aligned = rawHourly.filter(h => {
+        const hh = parseInt((h.time || '').slice(0, 2), 10);
+        return !isNaN(hh) && hh % 3 === 0;
+      });
+      list = aligned.length >= 4 ? aligned : rawHourly.filter((_, idx) => idx % 3 === 0);
+    }
+    const pageSize = getHourlyPageSize();
+    const nowIdx = findNowHourlyIdx(list, step);
+    const futureCount = Math.max(1, list.length - nowIdx);
+    const totalPages = Math.max(1, Math.ceil(futureCount / pageSize));
+    const minPage = -Math.ceil(nowIdx / pageSize);
+    const maxPage = totalPages - 1;
+    if (hourlyPage > maxPage) hourlyPage = maxPage;
+    if (hourlyPage < minPage) hourlyPage = minPage;
+    box.innerHTML = `
+      <div class="section-head">
+        <div class="section-title">逐時預報（${step}小時）</div>
+        <div class="hourly-controls">
+          <button class="hourly-arrow" id="btn-hr-prev" aria-label="上一頁"><svg viewBox="0 0 10 22"><path d="M8 2 L2 11 L8 20" stroke="#000000" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button class="hourly-page-btn" id="hr-page-lbl" title="回到現在">${hourlyPage + 1}/${totalPages}</button>
+          <button class="hourly-arrow" id="btn-hr-next" aria-label="下一頁"><svg viewBox="0 0 10 22"><path d="M2 2 L8 11 L2 20" stroke="#000000" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+      </div>
+      <div class="hourly-grid" id="hourly-grid"></div>
+    `;
+    box._hourlyList = list;
+    box._totalPages = totalPages;
+    return box;
+  }
+
+  function buildDailyBox(data, isOffline) {
+    const box = document.createElement('div');
+    box.className = 'section daily-section';
+    const daysCount = config.dailyDays || 7;
+    const allDaily = data.daily || [];
+    const slice = allDaily.slice(0, daysCount);
+    // Part 1-3: Common scale across the full 7-day week
+    const weekList = allDaily.slice(0, 7);
+    const gMin = weekList.length ? Math.min(...weekList.map(d => d.min)) : 0;
+    const gMax = weekList.length ? Math.max(...weekList.map(d => d.max)) : 40;
+    const span = Math.max(1, gMax - gMin);
+
+    box.innerHTML = `
+      <div class="section-head">
+        <div class="section-title">未來 ${daysCount} 天預報</div>
+        <div class="day-tabs">
+          <button class="${daysCount === 3 ? 'active' : ''}" data-days="3">3天</button>
+          <button class="${daysCount === 5 ? 'active' : ''}" data-days="5">5天</button>
+          <button class="${daysCount === 7 ? 'active' : ''}" data-days="7">7天</button>
+        </div>
+      </div>
+      <div class="daily-list">
+        ${slice.map((d, i) => {
+          const leftPct = ((d.min - gMin) / span) * 100;
+          const widthPct = Math.max(8, ((d.max - d.min) / span) * 100);
+          return `
+            <div class="daily-row">
+              <div class="daily-date">${formatDateLabel(d.date, i)}</div>
+              <div>${getWeatherSvg(d.icon)}</div>
+              <div class="daily-pop">${d.pop != null ? d.pop + '%' : '--'}</div>
+              <div class="daily-min">${d.min}°</div>
+              <div class="temp-bar-track"><div class="temp-bar-fill" style="left:${leftPct.toFixed(1)}%;width:${Math.min(100 - leftPct, widthPct).toFixed(1)}%;"></div></div>
+              <div class="daily-max">${d.max}°</div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+    box.querySelectorAll('.day-tabs button').forEach(b => {
+      b.onclick = () => {
+        config.dailyDays = parseInt(b.dataset.days, 10);
+        saveConfig();
+        renderWeather(data, isOffline);
+      };
+    });
+    return box;
+  }
+
+  function buildCompactBox(data) {
+    const box = document.createElement('div');
+    box.className = 'section';
+    const c = data.current;
+    box.innerHTML = `
+      <div class="compact-bar">
+        <span>AQI ${c.aqi != null ? c.aqi : '--'}</span>
+        <span>UV ${c.uv != null ? c.uv : '--'}</span>
+        <span>濕度 ${c.humidity}%</span>
+        <span>${c.windDir} ${c.windSpeed} m/s</span>
+      </div>
+    `;
+    return box;
+  }
+
+  function buildMetricsBox(data) {
+    const box = document.createElement('div');
+    box.className = 'section';
+    const c = data.current;
+    const cardsHtml = (config.metricsOrder || DEFAULT_METRICS)
+      .filter(m => m.enabled)
+      .map(m => renderMetricCellHtml(m.id, c))
+      .join('');
+    box.innerHTML = `<div class="section-head"><div class="section-title">環境指標</div></div><div class="metrics-grid">${cardsHtml}</div>`;
+    return box;
+  }
+
+  function renderWeather(data, isOffline) {
+    const city = getActiveCity();
+    document.getElementById('ui-city').textContent = city.name;
+    document.getElementById('ui-hero-icon').innerHTML = getWeatherSvg(data.current.icon);
+    document.getElementById('ui-temp').textContent = data.current.temp + '°';
+    document.getElementById('ui-cond').textContent = data.current.cond;
+    document.getElementById('ui-feels').textContent = data.current.feels + '°';
+    document.getElementById('ui-pop').textContent = data.current.pop + '%';
+    document.getElementById('ui-source-label').textContent = '來源：' + data.sourceName + (isOffline ? '（離線）' : '');
+
+    const dt = new Date(data.updatedAt);
+    const hh = String(dt.getHours()).padStart(2, '0');
+    const mm = String(dt.getMinutes()).padStart(2, '0');
+    const updStr = `更新 ${hh}:${mm}`;
+    const updEl = document.getElementById('ui-updated-at');
+    updEl.textContent = updStr;
+
+    const container = document.getElementById('sections-container');
+    container.innerHTML = '';
+
+    // Alert banner (if any active typhoon/weather alerts)
+    if (data.alerts && data.alerts.length > 0) {
+      const abox = document.createElement('div');
+      abox.className = 'alert-box visible';
+      const first = data.alerts[0];
+      const extra = data.alerts.length > 1 ? `（共 ${data.alerts.length} 則）` : '';
+      abox.innerHTML = `<div class="alert-head"><span>▲ ${first.title}${extra}</span></div><div class="alert-body">${data.alerts.map(a => `${a.title}：${a.desc}`).join('<br>')}</div>`;
+      container.appendChild(abox);
+    }
+
+    const dailySec = config.sections.find(s => s.id === 'daily');
+    const metricsSec = config.sections.find(s => s.id === 'metrics');
+    const isSplit = config.layoutMode !== 'stacked' && dailySec && dailySec.enabled && metricsSec && metricsSec.enabled;
+    updEl.style.display = isSplit ? 'none' : 'inline';
+
+    let splitRendered = false;
+    let hourlyBoxRef = null;
+
+    config.sections.forEach(sec => {
+      if (!sec.enabled) return;
+      if (sec.id === 'hourly') {
+        hourlyBoxRef = buildHourlyBox(data);
+        container.appendChild(hourlyBoxRef);
+      } else if (sec.id === 'compact') {
+        container.appendChild(buildCompactBox(data));
+      } else if (sec.id === 'daily') {
+        if (isSplit) {
+          if (!splitRendered) {
+            const row = document.createElement('div');
+            row.className = 'split-row';
+            const left = document.createElement('div');
+            left.className = 'split-left';
+            left.appendChild(buildDailyBox(data, isOffline));
+            const right = document.createElement('div');
+            right.className = 'split-right';
+            const cardsHtml = (config.metricsOrder || DEFAULT_METRICS)
+              .filter(m => m.enabled)
+              .map(m => renderMetricCellHtml(m.id, data.current))
+              .join('');
+            right.innerHTML = cardsHtml + `<div class="split-updated">${updStr}</div>`;
+            row.appendChild(left);
+            row.appendChild(right);
+            container.appendChild(row);
+            splitRendered = true;
+          }
+        } else {
+          container.appendChild(buildDailyBox(data, isOffline));
+        }
+      } else if (sec.id === 'metrics') {
+        if (isSplit) {
+          if (!splitRendered) {
+            const row = document.createElement('div');
+            row.className = 'split-row';
+            const left = document.createElement('div');
+            left.className = 'split-left';
+            left.appendChild(buildDailyBox(data, isOffline));
+            const right = document.createElement('div');
+            right.className = 'split-right';
+            const cardsHtml = (config.metricsOrder || DEFAULT_METRICS)
+              .filter(m => m.enabled)
+              .map(m => renderMetricCellHtml(m.id, data.current))
+              .join('');
+            right.innerHTML = cardsHtml + `<div class="split-updated">${updStr}</div>`;
+            row.appendChild(left);
+            row.appendChild(right);
+            container.appendChild(row);
+            splitRendered = true;
+          }
+        } else {
+          container.appendChild(buildMetricsBox(data));
+        }
+      }
+    });
+
+    if (hourlyBoxRef) {
+      renderHourlySlice(hourlyBoxRef._hourlyList, hourlyBoxRef._totalPages);
+    }
+
+    if (config.autoLockscreen &&
+        !document.getElementById('modal-cities').classList.contains('open') &&
+        !document.getElementById('modal-settings').classList.contains('open') &&
+        window.AndroidBridge && window.AndroidBridge.exportLockscreen) {
+      setTimeout(() => {
+        window.AndroidBridge.exportLockscreen(true, true);
+      }, 300);
+    }
+  }
+
+  function renderHourlySlice(hourly, totalPages) {
+    const grid = document.getElementById('hourly-grid');
+    if (!grid) return;
+    const pageSize = getHourlyPageSize();
+    const step = config.hourlyStep || 1;
+    const nowIdx = findNowHourlyIdx(hourly, step);
+    const futureCount = Math.max(1, hourly.length - nowIdx);
+    totalPages = Math.max(1, Math.ceil(futureCount / pageSize));
+    const minPage = -Math.ceil(nowIdx / pageSize);
+    const maxPage = totalPages - 1;
+    if (hourlyPage > maxPage) hourlyPage = maxPage;
+    if (hourlyPage < minPage) hourlyPage = minPage;
+    const isPortrait = window.innerHeight > window.innerWidth;
+    const start = Math.max(0, nowIdx + hourlyPage * pageSize);
+    const slice = hourly.slice(start, start + pageSize);
+    if (isPortrait) {
+      grid.innerHTML = slice.map(h => `
+        <div class="hour-card">
+          <div class="hour-time">${h.time}</div>
+          ${getWeatherSvg(h.icon)}
+          <div class="hour-temp">${h.temp}°</div>
+          <div class="hour-pop">${h.pop != null ? h.pop + '%' : '--'}</div>
+        </div>
+      `).join('');
+    } else {
+      grid.innerHTML = slice.map(h => `
+          <div class="hour-card">
+            <div class="hour-row-top">
+              <span class="hour-time">${h.time}</span>
+              ${getWeatherSvg(h.icon)}
+            </div>
+            <div class="hour-row-bot">
+              <span class="hour-temp">${h.temp}°</span>
+              <span class="hour-pop">${h.pop != null ? h.pop + '%' : '--'}</span>
+            </div>
+          </div>
+        `).join('') + '<svg class="hourly-trend-svg" id="hourly-trend-svg"></svg>';
+      requestAnimationFrame(() => {
+        const svg = document.getElementById('hourly-trend-svg');
+        if (!svg || !slice.length) return;
+        const gRect = grid.getBoundingClientRect();
+        if (!gRect.width || !gRect.height) return;
+        const temps = slice.map(x => x.temp);
+        const minT = Math.min(...temps);
+        const maxT = Math.max(...temps);
+        const span = maxT - minT;
+        const cards = grid.querySelectorAll('.hour-card');
+        const pts = [];
+        cards.forEach((card, i) => {
+          const topEl = card.querySelector('.hour-row-top');
+          const botEl = card.querySelector('.hour-row-bot');
+          const tempEl = card.querySelector('.hour-temp');
+          if (!topEl || !botEl || !tempEl) return;
+          const topRect = topEl.getBoundingClientRect();
+          const botRect = botEl.getBoundingClientRect();
+          const tRect = tempEl.getBoundingClientRect();
+          const x = (tRect.left + tRect.right) / 2 - gRect.left;
+          const yTop = topRect.bottom - gRect.top + 3;
+          const yBot = botRect.top - gRect.top - 3;
+          const y = span === 0 ? (yTop + yBot) / 2 : yBot - ((slice[i].temp - minT) / span) * Math.max(2, yBot - yTop);
+          pts.push({ x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) });
+        });
+        if (!pts.length) return;
+        const poly = pts.map(p => `${p.x},${p.y}`).join(' ');
+        const circles = pts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="2.5" fill="#000000" />`).join('');
+        svg.setAttribute('viewBox', `0 0 ${gRect.width} ${gRect.height}`);
+        svg.innerHTML = `<polyline fill="none" stroke="#000000" stroke-width="1.5" points="${poly}" />${circles}`;
+      });
+    }
+    document.getElementById('hr-page-lbl').textContent = `${hourlyPage + 1}/${totalPages}`;
+    document.getElementById('hr-page-lbl').onclick = () => {
+      if (hourlyPage !== 0) {
+        hourlyPage = 0;
+        renderHourlySlice(hourly, totalPages);
+      }
+    };
+
+    document.getElementById('btn-hr-prev').onclick = () => {
+      hourlyPage = hourlyPage > minPage ? hourlyPage - 1 : maxPage;
+      renderHourlySlice(hourly, totalPages);
+    };
+    document.getElementById('btn-hr-next').onclick = () => {
+      hourlyPage = hourlyPage < maxPage ? hourlyPage + 1 : minPage;
+      renderHourlySlice(hourly, totalPages);
+    };
+    grid.ontouchstart = (e) => { touchStartX = e.changedTouches[0].clientX; };
+    grid.ontouchend = (e) => {
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      if (dx < -35) {
+        hourlyPage = hourlyPage < maxPage ? hourlyPage + 1 : minPage;
+        renderHourlySlice(hourly, totalPages);
+      } else if (dx > 35) {
+        hourlyPage = hourlyPage > minPage ? hourlyPage - 1 : maxPage;
+        renderHourlySlice(hourly, totalPages);
+      }
+    };
+  }
+
+  const COUNTY_ORDER = ['臺北市', '新北市', '基隆市', '桃園市', '新竹市', '新竹縣', '臺中市', '臺南市', '高雄市', '宜蘭縣', '花蓮縣'];
+
+  function sortCitiesByCounty(cities) {
+    return [...cities].sort((a, b) => {
+      const ca = a.cwaCounty || a.name;
+      const cb = b.cwaCounty || b.name;
+      const ia = COUNTY_ORDER.indexOf(ca);
+      const ib = COUNTY_ORDER.indexOf(cb);
+      const ra = ia === -1 ? 999 : ia;
+      const rb = ib === -1 ? 999 : ib;
+      if (ra !== rb) return ra - rb;
+      return a.name.localeCompare(b.name, 'zh-Hant');
+    });
+  }
+
+  // Modals & Settings
+  function openCitiesModal() {
+    const list = document.getElementById('quick-city-list');
+    const sorted = sortCitiesByCounty(config.cities);
+    list.innerHTML = sorted.map(c => `
+      <div class="list-item">
+        <div class="list-item-name">${c.name}${c.id === config.activeCityId ? '（目前）' : ''}</div>
+        <button data-cid="${c.id}" class="${c.id === config.activeCityId ? 'active' : ''}">選擇</button>
+      </div>
+    `).join('');
+    list.querySelectorAll('button').forEach(b => {
+      b.onclick = () => {
+        config.activeCityId = b.dataset.cid;
+        hourlyPage = 0;
+        saveConfig();
+        closeAllModals();
+        refreshWeather(false);
+      };
+    });
+    document.getElementById('modal-cities').classList.add('open');
+  }
+
+  function renderSettingsUI() {
+    document.getElementById('src-openmeteo').classList.toggle('active', config.source === 'openmeteo');
+    document.getElementById('src-cwa').classList.toggle('active', config.source === 'cwa');
+    document.getElementById('input-cwa-key').value = config.cwaKey || '';
+
+    if (window.AndroidBridge && window.AndroidBridge.getCwaKeyFilePath) {
+      document.getElementById('cwa-file-path-note').textContent = '手機檔案路徑：' + window.AndroidBridge.getCwaKeyFilePath();
+    }
+
+    document.getElementById('btn-interval-manual').classList.toggle('active', config.refreshHours === 0);
+    document.getElementById('input-interval-hours').value = config.refreshHours;
+    const ksoBtn = document.getElementById('btn-keep-screen-on');
+    ksoBtn.classList.toggle('active', config.keepScreenOn !== false);
+    ksoBtn.textContent = '開啟時螢幕不休眠：' + (config.keepScreenOn !== false ? '開' : '關');
+    const alBtn = document.getElementById('btn-auto-lockscreen');
+    alBtn.classList.toggle('active', !!config.autoLockscreen);
+    alBtn.textContent = '更新時同步鎖屏圖：' + (config.autoLockscreen ? '開' : '關');
+    const kaBtn = document.getElementById('btn-keep-alive');
+    const kaOn = config.keepAliveService !== false;
+    kaBtn.classList.toggle('active', kaOn);
+    kaBtn.textContent = '前景保活服務（常駐通知）：' + (kaOn ? '開' : '關');
+    const boBtn = document.getElementById('btn-battery-opt');
+    const boOk = !!(window.AndroidBridge && window.AndroidBridge.isIgnoringBatteryOptimizations && window.AndroidBridge.isIgnoringBatteryOptimizations());
+    boBtn.classList.toggle('active', boOk);
+    boBtn.textContent = '忽略電池最佳化：' + (boOk ? '已開啟' : '未開啟（點此設定）');
+    const cacheKeys = Object.keys(weatherCache);
+    document.getElementById('cache-info-note').textContent = `快取筆數：${cacheKeys.length} 筆（儲存於 localStorage）`;
+
+    document.getElementById('orient-auto').classList.toggle('active', (config.orientation || 'auto') === 'auto');
+    document.getElementById('orient-portrait').classList.toggle('active', config.orientation === 'portrait');
+    document.getElementById('orient-landscape').classList.toggle('active', config.orientation === 'landscape');
+    document.getElementById('layout-split').classList.toggle('active', config.layoutMode !== 'stacked');
+    document.getElementById('layout-stacked').classList.toggle('active', config.layoutMode === 'stacked');
+    document.getElementById('step-1h').classList.toggle('active', (config.hourlyStep || 1) === 1);
+    document.getElementById('step-3h').classList.toggle('active', config.hourlyStep === 3);
+    document.getElementById('days-3').classList.toggle('active', config.dailyDays === 3);
+    document.getElementById('days-5').classList.toggle('active', config.dailyDays === 5);
+    document.getElementById('days-7').classList.toggle('active', (config.dailyDays || 7) === 7);
+
+    const secList = document.getElementById('section-order-list');
+    secList.innerHTML = config.sections.map((s, idx) => `
+      <div class="list-item">
+        <div class="list-item-name">${s.name}</div>
+        <button data-act="up" data-idx="${idx}">↑</button>
+        <button data-act="dn" data-idx="${idx}">↓</button>
+        <button data-act="tog" data-idx="${idx}" class="${s.enabled ? 'active' : ''}">${s.enabled ? '開啟' : '關閉'}</button>
+      </div>
+    `).join('');
+    secList.querySelectorAll('button').forEach(b => {
+      b.onclick = () => {
+        const i = Number(b.dataset.idx);
+        const act = b.dataset.act;
+        if (act === 'up' && i > 0) {
+          [config.sections[i - 1], config.sections[i]] = [config.sections[i], config.sections[i - 1]];
+        } else if (act === 'dn' && i < config.sections.length - 1) {
+          [config.sections[i + 1], config.sections[i]] = [config.sections[i], config.sections[i + 1]];
+        } else if (act === 'tog') {
+          config.sections[i].enabled = !config.sections[i].enabled;
+        }
+        saveConfig();
+        renderSettingsUI();
+        const ck = `${config.source}:${getActiveCity().id}`;
+        if (weatherCache[ck]) renderWeather(weatherCache[ck], false);
+      };
+    });
+
+    const curData = (weatherCache[`${config.source}:${getActiveCity().id}`] || {}).current;
+    const mOrder = config.metricsOrder || DEFAULT_METRICS;
+    const renderMetricRow = (m) => {
+      const idx = mOrder.findIndex(x => x.id === m.id);
+      return `
+        <div class="list-item">
+          <div class="list-item-name">${m.name}</div>
+          <button data-mact="up" data-midx="${idx}">↑</button>
+          <button data-mact="dn" data-midx="${idx}">↓</button>
+          <button data-mact="tog" data-midx="${idx}" class="${m.enabled ? 'active' : ''}">${m.enabled ? '開啟' : '關閉'}</button>
+        </div>
+      `;
+    };
+    const validMetrics = mOrder.filter(m => m.isDefault || !curData || getMetricCardData(m.id, curData) !== null);
+    document.getElementById('metric-order-list').innerHTML = validMetrics.filter(m => m.isDefault).map(renderMetricRow).join('');
+    document.getElementById('extra-metric-list').innerHTML = validMetrics.filter(m => !m.isDefault).map(renderMetricRow).join('') || '<div class="small-note">目前資料源無額外指標</div>';
+
+    document.querySelectorAll('[data-mact]').forEach(b => {
+      b.onclick = () => {
+        const i = Number(b.dataset.midx);
+        const act = b.dataset.mact;
+        if (act === 'up' && i > 0) {
+          [mOrder[i - 1], mOrder[i]] = [mOrder[i], mOrder[i - 1]];
+        } else if (act === 'dn' && i < mOrder.length - 1) {
+          [mOrder[i + 1], mOrder[i]] = [mOrder[i], mOrder[i + 1]];
+        } else if (act === 'tog') {
+          mOrder[i].enabled = !mOrder[i].enabled;
+        }
+        config.metricsOrder = mOrder;
+        saveConfig();
+        renderSettingsUI();
+        const ck = `${config.source}:${getActiveCity().id}`;
+        if (weatherCache[ck]) renderWeather(weatherCache[ck], false);
+      };
+    });
+
+    const cList = document.getElementById('settings-city-list');
+    cList.innerHTML = config.cities.map((c, idx) => `
+      <div class="list-item">
+        <div class="list-item-name">${c.name}</div>
+        <button data-act="use" data-idx="${idx}" class="${c.id === config.activeCityId ? 'active' : ''}">切換</button>
+        <button data-act="del" data-idx="${idx}">刪除</button>
+      </div>
+    `).join('');
+    cList.querySelectorAll('button').forEach(b => {
+      b.onclick = () => {
+        const i = Number(b.dataset.idx);
+        if (b.dataset.act === 'use') {
+          config.activeCityId = config.cities[i].id;
+          hourlyPage = 0;
+          saveConfig();
+          closeAllModals();
+          refreshWeather(false);
+        } else if (b.dataset.act === 'del') {
+          if (config.cities.length <= 1) {
+            alert('至少需保留一個城市');
+            return;
+          }
+          const removed = config.cities.splice(i, 1)[0];
+          if (config.activeCityId === removed.id) {
+            config.activeCityId = config.cities[0].id;
+          }
+          saveConfig();
+          renderSettingsUI();
+        }
+      };
+    });
+  }
+
+  function initTwDistrictPicker() {
+    const cSel = document.getElementById('sel-tw-county');
+    const dSel = document.getElementById('sel-tw-district');
+    if (!cSel || cSel.options.length > 0) return;
+    Object.keys(TW_DISTRICTS).forEach(county => {
+      const opt = document.createElement('option');
+      opt.value = county;
+      opt.textContent = county;
+      cSel.appendChild(opt);
+    });
+    function populateDistricts() {
+      const list = TW_DISTRICTS[cSel.value] || [];
+      dSel.innerHTML = '';
+      list.forEach((d, idx) => {
+        const opt = document.createElement('option');
+        opt.value = String(idx);
+        opt.textContent = d.n;
+        dSel.appendChild(opt);
+      });
+    }
+    cSel.onchange = populateDistricts;
+    populateDistricts();
+
+    function addTwDistrict(county, dist) {
+      const fullName = county.replace('臺', '台') + ' ' + dist.n;
+      const existing = config.cities.find(c => c.name === fullName);
+      if (existing) {
+        config.activeCityId = existing.id;
+      } else {
+        const newCity = {
+          id: 'tw_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+          name: fullName,
+          cwaCounty: county,
+          cwaDistrict: dist.n,
+          lat: dist.lat,
+          lon: dist.lon
+        };
+        config.cities.push(newCity);
+        config.activeCityId = newCity.id;
+      }
+      hourlyPage = 0;
+      saveConfig();
+      renderSettingsUI();
+    }
+
+    document.getElementById('btn-add-tw-district').onclick = () => {
+      const county = cSel.value;
+      const dist = (TW_DISTRICTS[county] || [])[Number(dSel.value)];
+      if (dist) addTwDistrict(county, dist);
+    };
+
+    document.getElementById('btn-zip-add').onclick = () => {
+      const raw = document.getElementById('input-zip-add').value.trim();
+      const zip3 = raw.slice(0, 3);
+      if (!/^\d{3}$/.test(zip3)) {
+        alert('請輸入 3 碼數字郵遞區號（例如 106 或 220）');
+        return;
+      }
+      for (const county of Object.keys(TW_DISTRICTS)) {
+        const found = TW_DISTRICTS[county].find(d => d.z === zip3);
+        if (found) {
+          addTwDistrict(county, found);
+          document.getElementById('input-zip-add').value = '';
+          alert(`已新增並切換：${county.replace('臺', '台')} ${found.n} (${zip3})`);
+          return;
+        }
+      }
+      alert(`目前快選表尚無郵遞區號 ${zip3}，請改用下方城市/鄉鎮搜尋新增。`);
+    };
+  }
+
+  function openSettingsModal() {
+    initTwDistrictPicker();
+    renderSettingsUI();
+    document.getElementById('modal-settings').classList.add('open');
+  }
+
+  function closeAllModals() {
+    document.getElementById('modal-cities').classList.remove('open');
+    document.getElementById('modal-settings').classList.remove('open');
+  }
+
+  window.__handleBack = function() {
+    if (document.getElementById('modal-cities').classList.contains('open') ||
+        document.getElementById('modal-settings').classList.contains('open')) {
+      closeAllModals();
+      return true;
+    }
+    return false;
+  };
+
+  // Event Bindings
+  document.getElementById('btn-cities').onclick = openCitiesModal;
+  document.getElementById('btn-close-cities').onclick = closeAllModals;
+  document.getElementById('btn-goto-city-settings').onclick = () => {
+    closeAllModals();
+    openSettingsModal();
+  };
+  document.getElementById('btn-refresh').onclick = () => refreshWeather(true);
+  document.getElementById('btn-settings').onclick = openSettingsModal;
+  document.getElementById('btn-close-settings').onclick = () => {
+    closeAllModals();
+    refreshWeather(false);
+  };
+
+  function setOrientationMode(mode) {
+    config.orientation = mode;
+    saveConfig();
+    if (window.AndroidBridge && window.AndroidBridge.setScreenOrientation) {
+      window.AndroidBridge.setScreenOrientation(mode);
+    }
+    renderSettingsUI();
+  }
+  document.getElementById('orient-auto').onclick = () => setOrientationMode('auto');
+  document.getElementById('orient-portrait').onclick = () => setOrientationMode('portrait');
+  document.getElementById('orient-landscape').onclick = () => setOrientationMode('landscape');
+  document.getElementById('layout-split').onclick = () => { config.layoutMode = 'split'; saveConfig(); renderSettingsUI(); const ck = `${config.source}:${getActiveCity().id}`; if (weatherCache[ck]) renderWeather(weatherCache[ck], false); };
+  document.getElementById('layout-stacked').onclick = () => { config.layoutMode = 'stacked'; saveConfig(); renderSettingsUI(); const ck = `${config.source}:${getActiveCity().id}`; if (weatherCache[ck]) renderWeather(weatherCache[ck], false); };
+  document.getElementById('step-1h').onclick = () => { config.hourlyStep = 1; hourlyPage = 0; saveConfig(); renderSettingsUI(); const ck = `${config.source}:${getActiveCity().id}`; if (weatherCache[ck]) renderWeather(weatherCache[ck], false); };
+  document.getElementById('step-3h').onclick = () => { config.hourlyStep = 3; hourlyPage = 0; saveConfig(); renderSettingsUI(); const ck = `${config.source}:${getActiveCity().id}`; if (weatherCache[ck]) renderWeather(weatherCache[ck], false); };
+  document.getElementById('days-3').onclick = () => { config.dailyDays = 3; saveConfig(); renderSettingsUI(); const ck = `${config.source}:${getActiveCity().id}`; if (weatherCache[ck]) renderWeather(weatherCache[ck], false); };
+  document.getElementById('days-5').onclick = () => { config.dailyDays = 5; saveConfig(); renderSettingsUI(); const ck = `${config.source}:${getActiveCity().id}`; if (weatherCache[ck]) renderWeather(weatherCache[ck], false); };
+  document.getElementById('days-7').onclick = () => { config.dailyDays = 7; saveConfig(); renderSettingsUI(); const ck = `${config.source}:${getActiveCity().id}`; if (weatherCache[ck]) renderWeather(weatherCache[ck], false); };
+
+  document.getElementById('src-openmeteo').onclick = () => {
+    config.source = 'openmeteo';
+    saveConfig();
+    renderSettingsUI();
+  };
+  document.getElementById('src-cwa').onclick = () => {
+    config.source = 'cwa';
+    saveConfig();
+    renderSettingsUI();
+  };
+  document.getElementById('btn-save-cwa-key').onclick = () => {
+    config.cwaKey = document.getElementById('input-cwa-key').value.trim();
+    saveConfig();
+    alert('已儲存 CWA API Key');
+  };
+  document.getElementById('btn-load-cwa-file').onclick = () => {
+    if (window.AndroidBridge && window.AndroidBridge.readCwaKeyFile) {
+      const k = window.AndroidBridge.readCwaKeyFile().trim();
+      if (k) {
+        config.cwaKey = k;
+        saveConfig();
+        document.getElementById('input-cwa-key').value = k;
+        alert('已從手機檔案載入 CWA API Key！');
+      } else {
+        alert('找不到有效的 Key 檔案，或檔案內尚無內容。');
+      }
+    }
+  };
+
+  document.getElementById('btn-interval-manual').onclick = () => {
+    config.refreshHours = 0;
+    saveConfig();
+    renderSettingsUI();
+  };
+  document.getElementById('btn-interval-minus').onclick = () => {
+    const next = Math.max(0.5, Math.round(((config.refreshHours || 1.5) - 0.5) * 2) / 2);
+    config.refreshHours = next;
+    saveConfig();
+    renderSettingsUI();
+  };
+  document.getElementById('btn-interval-plus').onclick = () => {
+    const next = Math.min(24, Math.round(((config.refreshHours || 0) + 0.5) * 2) / 2);
+    config.refreshHours = next;
+    saveConfig();
+    renderSettingsUI();
+  };
+  document.getElementById('input-interval-hours').onchange = (e) => {
+    let v = parseFloat(e.target.value);
+    if (isNaN(v) || v < 0) v = 0;
+    if (v > 24) v = 24;
+    config.refreshHours = Math.round(v * 2) / 2;
+    saveConfig();
+    renderSettingsUI();
+  };
+  window.__onLockscreenExported = function(ok, msg, silent) {
+    if (!silent) {
+      alert(ok ? ('已輸出並設為鎖定畫面桌布！\n' + msg) : ('輸出失敗：' + msg));
+    }
+  };
+  document.getElementById('btn-auto-lockscreen').onclick = () => {
+    config.autoLockscreen = !config.autoLockscreen;
+    saveConfig();
+    renderSettingsUI();
+  };
+  document.getElementById('btn-export-lockscreen').onclick = () => {
+    if (!(window.AndroidBridge && window.AndroidBridge.exportLockscreen)) {
+      alert('目前環境不支援鎖屏輸出');
+      return;
+    }
+    closeAllModals();
+    setTimeout(() => {
+      window.AndroidBridge.exportLockscreen(true, false);
+    }, 250);
+  };
+  document.getElementById('btn-keep-screen-on').onclick = () => {
+    config.keepScreenOn = !(config.keepScreenOn !== false);
+    saveConfig();
+    if (window.AndroidBridge && window.AndroidBridge.setKeepScreenOn) {
+      window.AndroidBridge.setKeepScreenOn(config.keepScreenOn);
+    }
+    renderSettingsUI();
+  };
+  document.getElementById('btn-keep-alive').onclick = () => {
+    config.keepAliveService = !(config.keepAliveService !== false);
+    saveConfig();
+    if (window.AndroidBridge && window.AndroidBridge.setKeepAliveService) {
+      window.AndroidBridge.setKeepAliveService(config.keepAliveService);
+    }
+    renderSettingsUI();
+  };
+  document.getElementById('btn-battery-opt').onclick = () => {
+    if (window.AndroidBridge && window.AndroidBridge.requestIgnoreBatteryOptimizations) {
+      window.AndroidBridge.requestIgnoreBatteryOptimizations();
+    } else {
+      alert('目前環境不支援電池最佳化設定');
+    }
+  };
+  document.getElementById('btn-clear-cache').onclick = () => {
+    weatherCache = {};
+    saveCache();
+    renderSettingsUI();
+    alert('已清除離線快取');
+  };
+
+  const GITHUB_VER_URL = 'https://raw.githubusercontent.com/ahong717/Eink-weather/main/version.json';
+  const GITHUB_REL_API = 'https://api.github.com/repos/ahong717/Eink-weather/releases/latest';
+  const DEFAULT_APK_URL = 'https://github.com/ahong717/Eink-weather/raw/main/release/EinkWeather.apk';
+  let pendingUpdateApkUrl = '';
+
+  function initAppVersionLabel() {
+    let vName = '1.1.0';
+    let vCode = 2;
+    if (window.AndroidBridge && window.AndroidBridge.getAppVersionName) {
+      vName = window.AndroidBridge.getAppVersionName();
+      vCode = window.AndroidBridge.getAppVersionCode();
+    }
+    const el = document.getElementById('app-ver-note');
+    if (el) el.textContent = `目前版本：v${vName} (build ${vCode})`;
+    return { vName, vCode };
+  }
+  initAppVersionLabel();
+
+  window.__onApkUpdateStatus = function(state, msg) {
+    const note = document.getElementById('update-status-note');
+    if (note) note.textContent = msg;
+  };
+
+  document.getElementById('btn-check-update').onclick = async () => {
+    const note = document.getElementById('update-status-note');
+    const doBtn = document.getElementById('btn-do-update');
+    const cur = initAppVersionLabel();
+    note.textContent = '正在連線 GitHub 檢查最新版本...';
+    doBtn.style.display = 'none';
+    try {
+      let remote = null;
+      try {
+        const raw = await httpGet(`${GITHUB_VER_URL}?t=${Date.now()}`);
+        remote = JSON.parse(raw);
+      } catch (e1) {
+        const relRaw = await httpGet(GITHUB_REL_API);
+        const rel = JSON.parse(relRaw);
+        const asset = (rel.assets || []).find(a => a.name && a.name.endsWith('.apk'));
+        remote = {
+          versionName: String(rel.tag_name || '').replace(/^v/i, ''),
+          versionCode: 0,
+          apkUrl: asset ? asset.browser_download_url : DEFAULT_APK_URL,
+          notes: rel.body || rel.name || ''
+        };
+      }
+      const rCode = Number(remote.versionCode || 0);
+      const rName = String(remote.versionName || '').trim();
+      const apkUrl = remote.apkUrl || DEFAULT_APK_URL;
+      const isNewer = (rCode > 0 && rCode > cur.vCode) || (rCode === 0 && rName && rName !== cur.vName);
+      pendingUpdateApkUrl = apkUrl;
+      if (isNewer) {
+        note.textContent = `發現新版本 v${rName} (build ${rCode || '--'})！${remote.notes ? '更新說明：' + remote.notes : ''}`;
+        doBtn.textContent = `立即下載並安裝 v${rName}`;
+        doBtn.classList.add('active');
+        doBtn.style.display = 'inline-block';
+      } else {
+        note.textContent = `目前已是最新版本（v${cur.vName}）`;
+        doBtn.textContent = '重新下載安裝目前版本';
+        doBtn.classList.remove('active');
+        doBtn.style.display = 'inline-block';
+      }
+    } catch (err) {
+      note.textContent = '檢查更新失敗，請確認網路連線或 GitHub 專案狀態';
+    }
+  };
+
+  document.getElementById('btn-do-update').onclick = () => {
+    if (!(window.AndroidBridge && window.AndroidBridge.downloadAndInstallApk)) {
+      alert('目前環境不支援 APK 自動安裝');
+      return;
+    }
+    window.AndroidBridge.downloadAndInstallApk(pendingUpdateApkUrl || DEFAULT_APK_URL);
+  };
+
+  document.getElementById('btn-city-search').onclick = async () => {
+    const q = document.getElementById('input-city-search').value.trim();
+    const resBox = document.getElementById('city-search-results');
+    if (!q) return;
+    resBox.innerHTML = '<div class="small-note">搜尋中...</div>';
+    try {
+      const raw = await httpGet(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=zh&format=json`);
+      const json = JSON.parse(raw);
+      const list = json.results || [];
+      if (!list.length) {
+        resBox.innerHTML = '<div class="small-note">查無結果</div>';
+        return;
+      }
+      resBox.innerHTML = list.map((r, idx) => `
+        <div class="list-item">
+          <div class="list-item-name">${r.name} (${r.country || ''} ${r.admin1 || ''})</div>
+          <button data-ridx="${idx}">新增</button>
+        </div>
+      `).join('');
+      resBox.querySelectorAll('button').forEach(b => {
+        b.onclick = () => {
+          const item = list[Number(b.dataset.ridx)];
+          const newCity = {
+            id: 'c_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+            name: item.name,
+            cwaCounty: item.country_code === 'TW' ? item.name.replace('台', '臺') : '',
+            lat: item.latitude,
+            lon: item.longitude
+          };
+          config.cities.push(newCity);
+          config.activeCityId = newCity.id;
+          saveConfig();
+          resBox.innerHTML = '';
+          document.getElementById('input-city-search').value = '';
+          renderSettingsUI();
+        };
+      });
+    } catch (e) {
+      resBox.innerHTML = `<div class="small-note">搜尋失敗：${e.message}</div>`;
+    }
+  };
+
+  // Startup: Sync keepScreenOn, keepAliveService, screenOrientation & auto-sync CWA Key from external file if present
+  if (window.AndroidBridge && window.AndroidBridge.setKeepScreenOn) {
+    window.AndroidBridge.setKeepScreenOn(config.keepScreenOn !== false);
+  }
+  if (window.AndroidBridge && window.AndroidBridge.setKeepAliveService) {
+    window.AndroidBridge.setKeepAliveService(config.keepAliveService !== false);
+  }
+  if (window.AndroidBridge && window.AndroidBridge.setScreenOrientation) {
+    window.AndroidBridge.setScreenOrientation(config.orientation || 'auto');
+  }
+  let lastHourlyPageSize = getHourlyPageSize();
+  window.addEventListener('resize', () => {
+    const nextSize = getHourlyPageSize();
+    if (nextSize !== lastHourlyPageSize) {
+      lastHourlyPageSize = nextSize;
+      const ck = `${config.source}:${getActiveCity().id}`;
+      if (weatherCache[ck]) renderWeather(weatherCache[ck], false);
+    }
+  });
+  if (!config.cwaKey && window.AndroidBridge && window.AndroidBridge.readCwaKeyFile) {
+    const fileKey = window.AndroidBridge.readCwaKeyFile().trim();
+    if (fileKey) {
+      config.cwaKey = fileKey;
+      saveConfig();
+    }
+  }
+
+  let lastUnlockRefreshMs = 0;
+  window.__onAppUnlock = function() {
+    const now = Date.now();
+    if (now - lastUnlockRefreshMs > 60000) {
+      lastUnlockRefreshMs = now;
+      refreshWeather(true);
+    }
+  };
+  window.__onAppResume = function() {
+    if (document.getElementById('modal-settings').classList.contains('open')) {
+      renderSettingsUI();
+    }
+    refreshWeather(false);
+  };
+
+  refreshWeather(false);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshWeather(false);
+  });
+  setInterval(() => {
+    if (!document.hidden) refreshWeather(false);
+  }, 5 * 60 * 1000);
+})();
+</script>
+</body>
+</html>
