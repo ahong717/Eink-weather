@@ -29,7 +29,9 @@ public class WeatherWidget4x1Provider extends AppWidgetProvider {
         super.onReceive(context, intent);
         if (ACTION_REFRESH.equals(intent.getAction())) {
             new Thread(() -> {
-                WeatherRepository.fetchAndCache(context);
+                if (WeatherRepository.getRemainingCooldownMinutes(context) == 0) {
+                    WeatherRepository.fetchAndCache(context);
+                }
                 updateAll(context);
                 WeatherWidget4x2Provider.updateAll(context);
             }).start();

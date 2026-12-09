@@ -268,6 +268,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public int getRemainingCooldownMinutes() {
+            return WeatherRepository.getRemainingCooldownMinutes(MainActivity.this);
+        }
+
+        @JavascriptInterface
         public void fetchWeatherAsync() {
             executor.execute(() -> {
                 WeatherRepository.FetchResult res = WeatherRepository.fetchAndCache(MainActivity.this);
@@ -402,8 +407,14 @@ public class MainActivity extends Activity {
             try {
                 return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception e) {
-                return "1.1.0";
+                return "1.2.0";
             }
+        }
+
+        @JavascriptInterface
+        public String getSystemLanguage() {
+            String lang = java.util.Locale.getDefault().getLanguage();
+            return (lang != null && lang.toLowerCase(java.util.Locale.ROOT).startsWith("zh")) ? "zh" : "en";
         }
 
         @JavascriptInterface

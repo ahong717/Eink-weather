@@ -29,6 +29,7 @@ public class WeatherRepository {
     private static final String PREFS = "eink_weather_prefs";
     private static final String KEY_CONFIG = "config_json_v2";
     private static final String KEY_CACHE = "weather_cache_json";
+    public static final long MIN_REFRESH_COOLDOWN_MS = 45 * 60000L;
     private static final String UA_DEFAULT = "EinkWeather/2.0 (Android E-Ink; https://github.com/eink-weather)";
 
     public static class FetchResult {
@@ -52,25 +53,69 @@ public class WeatherRepository {
                     cfg.put("metricItems", buildDefaultMetricItems());
                 } else {
                     JSONArray existing = cfg.getJSONArray("metricItems");
+                    JSONArray filtered = new JSONArray();
+                    boolean sunWasEnabled = false;
+                    boolean sawOldSun = false;
+                    for (int j = 0; j < existing.length(); j++) {
+                        JSONObject item = existing.getJSONObject(j);
+                        String mid = item.optString("id");
+                        if ("sunrise".equals(mid) || "sunset".equals(mid)) {
+                            sawOldSun = true;
+                            if (item.optBoolean("enabled", true)) sunWasEnabled = true;
+                            continue;
+                        }
+                        if (!"pressure".equals(mid) && !"visibility".equals(mid) && !"daylight".equals(mid)) {
+                            filtered.put(item);
+                        }
+                    }
                     JSONArray defs = buildDefaultMetricItems();
                     for (int i = 0; i < defs.length(); i++) {
                         JSONObject d = defs.getJSONObject(i);
                         String id = d.getString("id");
                         boolean found = false;
-                        for (int j = 0; j < existing.length(); j++) {
-                            if (id.equals(existing.getJSONObject(j).optString("id"))) {
+                        for (int j = 0; j < filtered.length(); j++) {
+                            if (id.equals(filtered.getJSONObject(j).optString("id"))) {
                                 found = true;
                                 break;
                             }
                         }
-                        if (!found) existing.put(d);
+                        if (!found) {
+                            if ("sun".equals(id) && sawOldSun) {
+                                d.put("enabled", sunWasEnabled);
+                            }
+                            filtered.put(d);
+                        }
                     }
+                    cfg.put("metricItems", filtered);
                 }
                 if (!cfg.has("darkMode")) {
                     cfg.put("darkMode", false);
                 }
                 if (!cfg.has("dailyDays")) {
                     cfg.put("dailyDays", 7);
+                }
+                if (!cfg.has("lang")) {
+                    cfg.put("lang", "sys");
+                }
+                if (!cfg.has("infoLinks")) {
+                    cfg.put("infoLinks", buildDefaultInfoLinks());
+                    cfg.put("infoLinksSeededV2", true);
+                } else if (!cfg.optBoolean("infoLinksSeededV2", false)) {
+                    JSONArray curLinks = cfg.getJSONArray("infoLinks");
+                    JSONArray defLinks = buildDefaultInfoLinks();
+                    for (int i = 0; i < defLinks.length(); i++) {
+                        JSONObject dl = defLinks.getJSONObject(i);
+                        String dUrl = dl.optString("url");
+                        boolean exists = false;
+                        for (int j = 0; j < curLinks.length(); j++) {
+                            if (dUrl.equals(curLinks.getJSONObject(j).optString("url"))) {
+                                exists = true;
+                                break;
+                            }
+                        }
+                        if (!exists) curLinks.put(dl);
+                    }
+                    cfg.put("infoLinksSeededV2", true);
                 }
                 return cfg;
             } catch (Exception ignored) {}
@@ -151,6 +196,7 @@ public class WeatherRepository {
             cfg.put("autoLocateOnLaunch", true);
             cfg.put("darkMode", false);
             cfg.put("dailyDays", 7);
+            cfg.put("lang", "sys");
             cfg.put("activeCityId", "tp_daan");
 
             JSONArray cities = new JSONArray();
@@ -167,22 +213,35 @@ public class WeatherRepository {
             sections.put(makeSec("metrics", "精簡指標方格", true));
             cfg.put("sections", sections);
             cfg.put("metricItems", buildDefaultMetricItems());
+            cfg.put("infoLinks", buildDefaultInfoLinks());
+            cfg.put("infoLinksSeededV2", true);
         } catch (Exception ignored) {}
         return cfg;
+    }
+
+    private static JSONArray buildDefaultInfoLinks() throws Exception {
+        JSONArray links = new JSONArray();
+        links.put(makeLink("潮汐預報（中央氣象署）", "https://www.cwa.gov.tw/V8/C/M/tide.html"));
+        links.put(makeLink("民生示警公開平台", "https://alerts.ncdr.nat.gov.tw/web/alerts/immediate"));
+        links.put(makeLink("中央氣象署 地震報告", "https://www.cwa.gov.tw/V8/C/E/index.html"));
+        return links;
+    }
+
+    private static JSONObject makeLink(String title, String url) throws Exception {
+        JSONObject o = new JSONObject();
+        o.put("title", title);
+        o.put("url", url);
+        return o;
     }
 
     private static JSONArray buildDefaultMetricItems() throws Exception {
         JSONArray items = new JSONArray();
         items.put(makeSec("humidity", "濕度 / 露點", true));
         items.put(makeSec("wind", "風向 / 風速", true));
-        items.put(makeSec("pressure", "氣壓 (hPa)", true));
-        items.put(makeSec("visibility", "能見度 (km)", true));
         items.put(makeSec("rainToday", "今日雨量 (mm)", true));
         items.put(makeSec("aqi", "空氣品質 (AQI)", true));
         items.put(makeSec("uv", "紫外線 (UV)", true));
-        items.put(makeSec("sunrise", "日出", true));
-        items.put(makeSec("sunset", "日沒", true));
-        items.put(makeSec("daylight", "白晝時間", true));
+        items.put(makeSec("sun", "日出 / 日沒", true));
         return items;
     }
 
@@ -254,8 +313,22 @@ public class WeatherRepository {
         long lastSuccess = cached.optLong("lastSuccessAt", 0);
         if (lastSuccess <= 0) return true;
         long intervalMs = (long) (hrs * 3600000.0);
-        long thresholdMs = halfThreshold ? Math.max(45 * 60000L, intervalMs / 2L) : intervalMs;
+        long thresholdMs = halfThreshold
+            ? Math.max(MIN_REFRESH_COOLDOWN_MS, intervalMs / 2L)
+            : Math.max(MIN_REFRESH_COOLDOWN_MS, intervalMs);
         return (System.currentTimeMillis() - lastSuccess) >= thresholdMs;
+    }
+
+    public static int getRemainingCooldownMinutes(Context ctx) {
+        JSONObject cfg = getConfig(ctx);
+        String ck = getActiveCacheKey(cfg);
+        JSONObject cached = getCachedWeather(ctx, ck);
+        if (cached == null) return 0;
+        long lastSuccess = cached.optLong("lastSuccessAt", 0);
+        if (lastSuccess <= 0) return 0;
+        long elapsed = System.currentTimeMillis() - lastSuccess;
+        if (elapsed >= MIN_REFRESH_COOLDOWN_MS) return 0;
+        return Math.max(1, (int) Math.ceil((MIN_REFRESH_COOLDOWN_MS - elapsed) / 60000.0));
     }
 
     public static FetchResult fetchAndCache(Context ctx) {

@@ -21,7 +21,7 @@ public class WeatherJobService extends JobService {
             js.cancel(JOB_ID);
             return;
         }
-        long intervalMs = Math.max(15 * 60000L, (long) (hrs * 3600000.0));
+        long intervalMs = Math.max(WeatherRepository.MIN_REFRESH_COOLDOWN_MS, (long) (hrs * 3600000.0));
         JobInfo info = new JobInfo.Builder(JOB_ID, new ComponentName(ctx, WeatherJobService.class))
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
             .setPeriodic(intervalMs)

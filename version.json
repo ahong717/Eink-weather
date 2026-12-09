@@ -1,6 +1,6 @@
 {
-  "versionCode": 2,
-  "versionName": "1.1.0",
-  "apkUrl": "https://github.com/ahong717/Eink-weather/raw/main/release/EinkWeather.apk",
-  "notes": "v1.1.0 初次完整發布：支援 App 內 GitHub 線上檢查與一鍵下載安裝更新、右側邊緣滑動調亮度、直橫雙版面最佳化、逐時預報自動對齊目前整點與背景常駐保活。"
+  "versionCode": 4,
+  "versionName": "1.2.0",
+  "apkUrl": "https://github.com/ahong717/Eink-weather/raw/main/EinkWeather.apk",
+  "notes": "v1.2.0：新增中英文雙語（預設跟隨系統語言）、日出/日沒合併為「日出」六宮格、未來預報文字與圖示放大 1.3 倍、參考網頁預設加入民生示警與地震報告。"
 }

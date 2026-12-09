@@ -360,14 +360,15 @@
     white-space: nowrap;
   }
   .day-dt {
-    font-size: .89rem;
+    font-size: 1.15rem;
     font-weight: 400;
     white-space: nowrap;
     margin-bottom: .15rem;
   }
   .day-max, .day-min {
-    font-size: 1.1rem;
+    font-size: 1.4rem;
     font-weight: 400;
+    letter-spacing: -0.5px;
     white-space: nowrap;
   }
   .temp-vbar-wrap {
@@ -393,25 +394,27 @@
     margin-top: .2rem;
   }
   .day-icon svg {
-    width: 1.8rem;
-    height: 1.8rem;
+    width: 2.34rem;
+    height: 2.34rem;
     display: block;
   }
   .day-pop {
-    font-size: .91rem;
+    font-size: 1.18rem;
     font-weight: 400;
+    letter-spacing: -0.5px;
     white-space: nowrap;
     margin-top: .1rem;
   }
 
-  /* Metrics (Plan 7 3-column centered + indented dashed dividers) */
+  /* Metrics (Plan 7 6-track grid for 3/2/1-per-row auto-fill + clean indented dashed dividers) */
   .metrics-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(6, 1fr);
     gap: 0;
     padding-top: .05rem;
   }
   .metric-cell {
+    grid-column: span 2;
     position: relative;
     border: none;
     padding: .3rem .2rem;
@@ -422,7 +425,9 @@
     justify-content: center;
     min-width: 0;
   }
-  .metric-cell:not(:nth-child(3n))::after {
+  .metric-cell.span-3 { grid-column: span 3; }
+  .metric-cell.span-6 { grid-column: span 6; }
+  .metric-cell:not(.row-end)::after {
     content: "";
     position: absolute;
     right: 0;
@@ -757,7 +762,7 @@
     .section-hourly { grid-column: 2; grid-row: 1; border-top: none; padding-top: 0; }
     .section-daily { grid-column: 2; grid-row: 2 / span 2; border-top: 2px solid var(--fg); padding-top: .45rem; }
     .section-metrics { grid-column: 1; grid-row: 2; border-top: 1px solid var(--fg); padding-top: .3rem; }
-    .metrics-grid { grid-template-columns: repeat(3, 1fr); gap: 0; }
+    .metrics-grid { grid-template-columns: repeat(6, 1fr); gap: 0; }
     .metric-cell { padding: .2rem .1rem; }
     .metric-val { font-size: 1rem; }
     .alert-box { grid-column: 1; grid-row: 3; border: 1.5px solid var(--fg); border-radius: 8px; padding: .35rem .5rem; }
@@ -771,9 +776,9 @@
     <div class="header-top">
       <div class="city-title" id="ui-city">台北市 大安區</div>
       <div class="header-actions">
-        <button id="btn-cities">切換城市</button>
-        <button id="btn-refresh">更新</button>
-        <button id="btn-settings">⚙設定</button>
+        <button id="btn-cities" data-i18n="btn_cities">切換城市</button>
+        <button id="btn-refresh" data-i18n="btn_refresh">更新</button>
+        <button id="btn-settings" data-i18n="btn_settings">⚙設定</button>
       </div>
     </div>
     <div class="hero">
@@ -782,8 +787,8 @@
         <div class="hero-temp" id="ui-temp">--°</div>
       </div>
       <div class="hero-right">
-        <div class="hero-cond" id="ui-cond">載入中...</div>
-        <div>體感 <span id="ui-feels">—°</span> · 降雨 <span id="ui-pop">—%</span></div>
+        <div class="hero-cond" id="ui-cond" data-i18n="loading">載入中...</div>
+        <div><span data-i18n="feels_lbl">體感</span> <span id="ui-feels">—°</span> · <span data-i18n="rain_lbl">降雨</span> <span id="ui-pop">—%</span></div>
       </div>
     </div>
     <div class="meta-line">
@@ -800,12 +805,12 @@
 <div id="modal-cities" class="modal">
   <div class="modal-inner">
     <div class="modal-head">
-      <div class="modal-title">切換城市</div>
-      <button id="btn-close-cities">關閉</button>
+      <div class="modal-title" data-i18n="modal_cities_title">切換城市</div>
+      <button id="btn-close-cities" data-i18n="btn_close">關閉</button>
     </div>
-    <button id="btn-locate-now" style="width:100%;margin-bottom:10px;">◎ 依自動定位</button>
+    <button id="btn-locate-now" style="width:100%;margin-bottom:10px;" data-i18n="btn_locate_now">◎ 依自動定位</button>
     <div id="quick-city-list" style="margin-bottom:12px;"></div>
-    <button id="btn-goto-city-settings" style="width:100%;">前往設定管理城市或郵遞區號</button>
+    <button id="btn-goto-city-settings" style="width:100%;" data-i18n="btn_goto_city_settings">前往設定管理城市或郵遞區號</button>
   </div>
 </div>
 
@@ -813,15 +818,30 @@
 <div id="modal-settings" class="modal">
   <div class="modal-inner">
     <div class="modal-head">
-      <div class="modal-title">⚙ 設定</div>
-      <button id="btn-close-settings" class="pill-btn">完成</button>
+      <div class="modal-title" data-i18n="settings_title">⚙ 設定</div>
+      <button id="btn-close-settings" class="pill-btn" data-i18n="btn_done">完成</button>
+    </div>
+
+    <!-- 0. Language -->
+    <div class="s-card">
+      <div class="s-card-head">
+        <div class="s-card-title" data-i18n="sec_lang_title">語言 / Language</div>
+        <div class="s-card-sub" data-i18n="sec_lang_sub">介面語言</div>
+      </div>
+      <div class="s-subsec">
+        <div class="btn-row">
+          <button id="lang-sys" class="pill-btn" data-i18n="lang_sys">跟隨系統</button>
+          <button id="lang-zh" class="pill-btn">繁體中文</button>
+          <button id="lang-en" class="pill-btn">English</button>
+        </div>
+      </div>
     </div>
 
     <!-- 1. Data Source -->
     <div class="s-card">
       <div class="s-card-head">
-        <div class="s-card-title">資料來源</div>
-        <div class="s-card-sub">天氣資料平台</div>
+        <div class="s-card-title" data-i18n="sec_source_title">資料來源</div>
+        <div class="s-card-sub" data-i18n="sec_source_sub">天氣資料平台</div>
       </div>
       <div class="s-subsec">
         <div class="btn-row">
@@ -830,11 +850,11 @@
           <button id="src-cwa" class="pill-btn">中央氣象署 CWA</button>
         </div>
         <div id="cwa-key-wrap" style="display:none;margin-top:10px;">
-          <div class="small-note" style="margin-bottom:4px;font-weight:700;">CWA API Key（授權碼）：</div>
-          <input type="text" id="input-cwa-key" placeholder="貼上 CWA-xxxxxxxx-... 授權碼" style="border-radius:8px;" />
+          <div class="small-note" style="margin-bottom:4px;font-weight:700;" data-i18n="cwa_key_lbl">CWA API Key（授權碼）：</div>
+          <input type="text" id="input-cwa-key" placeholder="貼上 CWA-xxxxxxxx-... 授權碼" data-i18n-ph="cwa_key_ph" style="border-radius:8px;" />
           <div class="btn-row" style="margin-top:6px;">
-            <button id="btn-save-cwa-key" class="pill-btn">儲存 Key</button>
-            <button id="btn-load-cwa-file" class="pill-btn">從手機檔案載入</button>
+            <button id="btn-save-cwa-key" class="pill-btn" data-i18n="btn_save_key">儲存 Key</button>
+            <button id="btn-load-cwa-file" class="pill-btn" data-i18n="btn_load_file">從手機檔案載入</button>
           </div>
           <div class="small-note" id="cwa-file-path-note" style="word-break:break-all;">檔案路徑：/sdcard/Android/data/com.eink.weather/files/cwa_api_key.txt</div>
         </div>
@@ -844,52 +864,52 @@
     <!-- 2. Power Mode, Update Interval & Lockscreen & Dark Mode -->
     <div class="s-card">
       <div class="s-card-head">
-        <div class="s-card-title">使用模式與更新時機</div>
-        <div class="s-card-sub">顯示與省電</div>
+        <div class="s-card-title" data-i18n="sec_mode_title">使用模式與更新時機</div>
+        <div class="s-card-sub" data-i18n="sec_mode_sub">顯示與省電</div>
       </div>
 
       <div class="s-subsec">
-        <div class="s-subsec-title">使用模式</div>
+        <div class="s-subsec-title" data-i18n="sub_mode">使用模式</div>
         <div id="mode-standby" class="s-radio-card">
           <div class="s-radio-dot"></div>
           <div>
-            <div class="s-row-title">長效待機</div>
-            <div class="s-row-desc">省電休眠，逾時自動更新</div>
+            <div class="s-row-title" data-i18n="mode_standby_title">長效待機</div>
+            <div class="s-row-desc" data-i18n="mode_standby_desc">省電休眠，逾時自動更新</div>
           </div>
         </div>
         <div id="mode-signage" class="s-radio-card">
           <div class="s-radio-dot"></div>
           <div>
-            <div class="s-row-title">桌面看板</div>
-            <div class="s-row-desc">螢幕恆亮，適合接電擺設</div>
+            <div class="s-row-title" data-i18n="mode_signage_title">桌面看板</div>
+            <div class="s-row-desc" data-i18n="mode_signage_desc">螢幕恆亮，適合接電擺設</div>
           </div>
         </div>
       </div>
 
       <div class="s-subsec">
-        <div class="s-subsec-title">更新間隔</div>
+        <div class="s-subsec-title" data-i18n="sub_interval">更新間隔</div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <button id="btn-interval-manual" class="pill-btn">僅手動</button>
+          <button id="btn-interval-manual" class="pill-btn" data-i18n="btn_manual_only">僅手動</button>
           <button id="btn-interval-minus" class="s-circle-btn">－</button>
           <div style="display:inline-flex;align-items:baseline;gap:3px;">
             <input type="number" id="input-interval-hours" min="0" max="24" step="0.5" style="width:54px;text-align:center;font-weight:700;border:none;border-bottom:1.5px solid var(--fg);padding:2px 0;font-size:1.1rem;" />
-            <span style="font-size:.85rem;">小時</span>
+            <span style="font-size:.85rem;" data-i18n="unit_hours">小時</span>
           </div>
           <button id="btn-interval-plus" class="s-circle-btn">＋</button>
         </div>
       </div>
 
       <div class="s-subsec">
-        <div class="s-subsec-title">顯示、鎖屏與快取</div>
+        <div class="s-subsec-title" data-i18n="sub_disp_cache">顯示、鎖屏與快取</div>
         <div class="s-row-card" id="row-dark-mode">
-          <div class="s-row-title">深色模式</div>
+          <div class="s-row-title" data-i18n="lbl_dark_mode">深色模式</div>
           <div class="s-toggle-wrap" id="btn-dark-mode">
             <span class="s-toggle" id="tog-dark-mode"></span>
             <span class="s-toggle-lbl" id="lbl-dark-mode">關</span>
           </div>
         </div>
         <div class="s-row-card" id="row-auto-lockscreen">
-          <div class="s-row-title">鎖屏圖檔同步</div>
+          <div class="s-row-title" data-i18n="lbl_lockscreen">鎖屏圖檔同步</div>
           <div class="s-toggle-wrap" id="btn-auto-lockscreen">
             <span class="s-toggle" id="tog-auto-lockscreen"></span>
             <span class="s-toggle-lbl" id="lbl-auto-lockscreen">關</span>
@@ -897,14 +917,14 @@
         </div>
         <div class="s-row-card">
           <div>
-            <div class="s-row-title">離線快取</div>
+            <div class="s-row-title" data-i18n="lbl_cache">離線快取</div>
             <div class="s-row-desc" id="cache-info-note">檢查中</div>
           </div>
-          <button id="btn-clear-cache" class="pill-btn">清除</button>
+          <button id="btn-clear-cache" class="pill-btn" data-i18n="btn_clear">清除</button>
         </div>
       </div>
 
-      <div class="small-note" style="border-top:1px dashed var(--fg);padding-top:6px;">
+      <div class="small-note" style="border-top:1px dashed var(--fg);padding-top:6px;" data-i18n="doze_note">
         長效待機模式下，手機進入 Deep Doze 時系統會批次延後背景排程，屬正常省電行為；連網恢復或回到前景且距上次成功更新逾門檻時，會自動補抓。
       </div>
     </div>
@@ -912,14 +932,14 @@
     <!-- 3. Section Order & Sub-items -->
     <div class="s-card">
       <div class="s-card-head">
-        <div class="s-card-title">版面區塊</div>
-        <div class="s-card-sub">順序與顯示</div>
+        <div class="s-card-title" data-i18n="sec_layout_title">版面區塊</div>
+        <div class="s-card-sub" data-i18n="sec_layout_sub">順序與顯示</div>
       </div>
       <div class="s-subsec">
         <div id="section-order-list"></div>
       </div>
       <div class="s-subsec">
-        <div class="s-subsec-title">資訊卡片子項目（順序與開關）</div>
+        <div class="s-subsec-title" data-i18n="sub_metrics_order">資訊卡片子項目（順序與開關）</div>
         <div id="metric-order-list"></div>
       </div>
     </div>
@@ -927,13 +947,13 @@
     <!-- 4. City Management -->
     <div class="s-card">
       <div class="s-card-head">
-        <div class="s-card-title">城市 / 行政區</div>
-        <div class="s-card-sub">全台 368 鄉鎮</div>
+        <div class="s-card-title" data-i18n="sec_city_title">城市 / 行政區</div>
+        <div class="s-card-sub" data-i18n="sec_city_sub">全台 368 鄉鎮</div>
       </div>
       <div class="s-subsec">
-        <div class="s-subsec-title">定位</div>
+        <div class="s-subsec-title" data-i18n="sub_locate">定位</div>
         <div class="s-row-card">
-          <div class="s-row-title">開啟時自動定位</div>
+          <div class="s-row-title" data-i18n="lbl_auto_locate">開啟時自動定位</div>
           <div class="s-toggle-wrap" id="btn-auto-locate-launch">
             <span class="s-toggle" id="tog-auto-locate"></span>
             <span class="s-toggle-lbl" id="lbl-auto-locate">開</span>
@@ -941,64 +961,86 @@
         </div>
       </div>
       <div class="s-subsec">
-        <div class="s-subsec-title">新增地點</div>
+        <div class="s-subsec-title" data-i18n="sub_add_city">新增地點</div>
         <div style="display:flex;gap:6px;">
-          <input type="text" id="input-city-search" placeholder="輸入郵遞區號或城市(241,大安,東京)" style="border-radius:8px;" />
-          <button id="btn-city-search" class="pill-btn" style="flex-shrink:0;">搜尋</button>
+          <input type="text" id="input-city-search" placeholder="輸入郵遞區號或城市(241,大安,東京)" data-i18n-ph="city_search_ph" style="border-radius:8px;" />
+          <button id="btn-city-search" class="pill-btn" style="flex-shrink:0;" data-i18n="btn_search">搜尋</button>
         </div>
         <div id="city-search-results" style="margin-top:8px;"></div>
       </div>
       <div class="s-subsec">
-        <div class="s-subsec-title">已儲存清單</div>
+        <div class="s-subsec-title" data-i18n="sub_saved_cities">已儲存清單</div>
         <div id="settings-city-list"></div>
       </div>
     </div>
 
-    <!-- 5. Tide & GitHub Update -->
+    <!-- 5. Reference Web Links -->
     <div class="s-card">
       <div class="s-card-head">
-        <div class="s-card-title">潮汐預報與版本更新</div>
-        <div class="s-card-sub" id="app-ver-sub">v1.1.0</div>
+        <div class="s-card-title" data-i18n="sec_links_title">參考網頁與資訊連結</div>
+        <div class="s-card-sub" data-i18n="sec_links_sub">外部瀏覽器開啟</div>
       </div>
       <div class="s-subsec">
-        <div class="s-row-card" id="btn-tide-link" style="cursor:pointer;margin-bottom:8px;">
-          <div class="s-row-title">開啟潮汐預報（中央氣象署）</div>
-          <span class="s-sq-btn">&gt;</span>
-        </div>
-        <div class="s-row-card">
-          <div>
-            <div class="s-row-title">檢查 GitHub 更新</div>
-            <div class="s-row-desc" id="update-status-desc">追蹤 ahong717/Eink-weather</div>
+        <div id="settings-links-list"></div>
+        <div class="s-subsec-title" style="margin-top:10px;" data-i18n="sub_add_link">新增資訊連結</div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <input type="text" id="input-link-title" placeholder="標題（例如：中央氣象署潮汐）" data-i18n-ph="link_title_ph" style="width:100%;" />
+          <div style="display:flex;gap:6px;">
+            <input type="text" id="input-link-url" placeholder="連結（https://...）" data-i18n-ph="link_url_ph" style="flex:1;" />
+            <button id="btn-add-link" class="pill-btn" data-i18n="btn_add">新增</button>
           </div>
-          <button id="btn-check-update" class="pill-btn">檢查更新</button>
         </div>
       </div>
     </div>
 
-    <!-- 6. Attribution -->
+    <!-- 6. GitHub Update & Project -->
     <div class="s-card">
       <div class="s-card-head">
-        <div class="s-card-title">資料來源揭露</div>
+        <div class="s-card-title" data-i18n="sec_update_title">軟體更新與專案</div>
+        <div class="s-card-sub" id="app-ver-sub">v1.2.0</div>
+      </div>
+      <div class="s-subsec">
+        <div class="s-row-card" style="margin-bottom:8px;">
+          <div>
+            <div class="s-row-title" data-i18n="lbl_check_update">檢查 GitHub 更新</div>
+            <div class="s-row-desc" id="update-status-desc" data-i18n="update_track_desc">追蹤 ahong717/Eink-weather</div>
+          </div>
+          <button id="btn-check-update" class="pill-btn" data-i18n="btn_check_update">檢查更新</button>
+        </div>
+        <div class="s-row-card" id="btn-github-repo" style="cursor:pointer;">
+          <div>
+            <div class="s-row-title" data-i18n="lbl_github_repo">GitHub 專案首頁</div>
+            <div class="s-row-desc">https://github.com/ahong717/Eink-weather</div>
+          </div>
+          <span class="s-sq-btn">&gt;</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 7. Attribution -->
+    <div class="s-card">
+      <div class="s-card-head">
+        <div class="s-card-title" data-i18n="sec_attr_title">資料來源揭露</div>
         <div class="s-card-sub"></div>
       </div>
       <div class="s-subsec">
         <div class="s-dashed-item">
           <div class="s-row-title">Open-Meteo</div>
-          <div class="s-row-desc">全球天氣與 AQI / UV，CC BY 4.0</div>
+          <div class="s-row-desc" data-i18n="attr_om">全球天氣與 AQI / UV，CC BY 4.0</div>
         </div>
         <div class="s-dashed-item">
           <div class="s-row-title">MET Norway</div>
           <div class="s-row-desc">Locationforecast 2.0，CC BY 4.0</div>
         </div>
         <div class="s-dashed-item">
-          <div class="s-row-title">中央氣象署 CWA</div>
-          <div class="s-row-desc">OpenData 鄉鎮預報與颱風 / 特報</div>
+          <div class="s-row-title" data-i18n="attr_cwa_t">中央氣象署 CWA</div>
+          <div class="s-row-desc" data-i18n="attr_cwa_d">OpenData 鄉鎮預報與颱風 / 特報</div>
         </div>
         <div class="s-dashed-item">
-          <div class="s-row-title">NCDR 國家災害防救科技中心</div>
-          <div class="s-row-desc">民生示警公開資料</div>
+          <div class="s-row-title" data-i18n="attr_ncdr_t">NCDR 國家災害防救科技中心</div>
+          <div class="s-row-desc" data-i18n="attr_ncdr_d">民生示警公開資料</div>
         </div>
-        <div class="small-note" style="margin-top:8px;">缺值欄位統一顯示「—」。</div>
+        <div class="small-note" style="margin-top:8px;" data-i18n="attr_missing">缺值欄位統一顯示「—」。</div>
       </div>
     </div>
   </div>
@@ -1007,10 +1049,10 @@
 <!-- Pure B&W Custom Alert Modal (replaces window.alert) -->
 <div id="modal-notice" class="notice-overlay">
   <div class="notice-box">
-    <div class="notice-title">E-Ink 天氣</div>
+    <div class="notice-title" data-i18n="app_title">E-Ink 天氣</div>
     <div class="notice-msg" id="notice-msg"></div>
     <div id="notice-actions" style="display:flex;flex-direction:column;gap:6px;">
-      <button id="btn-notice-ok" style="width:100%;">確定</button>
+      <button id="btn-notice-ok" style="width:100%;" data-i18n="ok">確定</button>
     </div>
   </div>
 </div>
@@ -1027,6 +1069,155 @@
   let hourlyPage = 1; // 1..N (0 is hidden past hours)
   let touchStartX = 0;
   let lastLeftTapAt = 0;
+
+  const I18N = {
+    zh: {
+      app_title: 'E-Ink 天氣', ok: '確定', cancel: '取消',
+      btn_cities: '切換城市', btn_refresh: '更新', btn_settings: '⚙設定',
+      loading: '載入中...', feels_lbl: '體感', rain_lbl: '降雨',
+      modal_cities_title: '切換城市', btn_close: '關閉',
+      btn_locate_now: '◎ 依自動定位', btn_goto_city_settings: '前往設定管理城市或郵遞區號',
+      settings_title: '⚙ 設定', btn_done: '完成',
+      sec_lang_title: '語言 / Language', sec_lang_sub: '介面語言', lang_sys: '跟隨系統',
+      sec_source_title: '資料來源', sec_source_sub: '天氣資料平台',
+      src_openmeteo: 'Open-Meteo（免 Key）', src_metno: 'MET Norway（免 Key）', src_cwa: '中央氣象署 CWA',
+      cwa_key_lbl: 'CWA API Key（授權碼）：', cwa_key_ph: '貼上 CWA-xxxxxxxx-... 授權碼',
+      btn_save_key: '儲存 Key', btn_load_file: '從手機檔案載入',
+      sec_mode_title: '使用模式與更新時機', sec_mode_sub: '顯示與省電',
+      sub_mode: '使用模式', mode_standby_title: '長效待機', mode_standby_desc: '省電休眠，逾時自動更新',
+      mode_signage_title: '桌面看板', mode_signage_desc: '螢幕恆亮，適合接電擺設',
+      sub_interval: '更新間隔', btn_manual_only: '僅手動', unit_hours: '小時',
+      sub_disp_cache: '顯示、鎖屏與快取', lbl_dark_mode: '深色模式', lbl_lockscreen: '鎖屏圖檔同步',
+      lbl_cache: '離線快取', btn_clear: '清除',
+      doze_note: '長效待機模式下，手機進入 Deep Doze 時系統會批次延後背景排程，屬正常省電行為；連網恢復或回到前景且距上次成功更新逾門檻時，會自動補抓。',
+      sec_layout_title: '版面區塊', sec_layout_sub: '順序與顯示',
+      sub_metrics_order: '資訊卡片子項目（順序與開關）',
+      sec_city_title: '城市 / 行政區', sec_city_sub: '全台 368 鄉鎮',
+      sub_locate: '定位', lbl_auto_locate: '開啟時自動定位',
+      sub_add_city: '新增地點', city_search_ph: '輸入郵遞區號或城市(241,大安,東京)', btn_search: '搜尋',
+      sub_saved_cities: '已儲存清單',
+      sec_links_title: '參考網頁與資訊連結', sec_links_sub: '外部瀏覽器開啟',
+      sub_add_link: '新增資訊連結', link_title_ph: '標題（例如：中央氣象署潮汐）', link_url_ph: '連結（https://...）', btn_add: '新增',
+      sec_update_title: '軟體更新與專案', lbl_check_update: '檢查 GitHub 更新',
+      update_track_desc: '追蹤 ahong717/Eink-weather', btn_check_update: '檢查更新', lbl_github_repo: 'GitHub 專案首頁',
+      sec_attr_title: '資料來源揭露', attr_om: '全球天氣與 AQI / UV，CC BY 4.0',
+      attr_cwa_t: '中央氣象署 CWA', attr_cwa_d: 'OpenData 鄉鎮預報與颱風 / 特報',
+      attr_ncdr_t: 'NCDR 國家災害防救科技中心', attr_ncdr_d: '民生示警公開資料',
+      attr_missing: '缺值欄位統一顯示「—」。',
+      hourly_title: '逐時預報', daily_title_prefix: '未來 ', daily_title_suffix: ' 天（高低溫）',
+      d3: '3天', d5: '5天', d7: '7天', today: '今天',
+      weekdays: ['週日', '週一', '週二', '週三', '週四', '週五', '週六'],
+      updated_suffix: '更新', offline_tag: '（離線）',
+      m_humidity: '濕度', m_dew: '露點', m_wind: '風', m_rainToday: '今日雨量',
+      m_aqi: 'AQI', m_uv: 'UV', m_sunrise: '日出', m_sunset: '日沒',
+      on_short: '開', off_short: '關', on_long: '開啟', off_long: '關閉',
+      in_use: '● 使用中', btn_switch: '切換', btn_del: '刪除', btn_open: '開啟',
+      cur_tag: '（目前）', btn_select: '選擇',
+      no_links: '尚無自訂資訊連結', confirm_del: '確定要刪除「{name}」嗎？', confirm_del_btn: '確認刪除',
+      min_one_city: '至少需保留一個城市', need_title_url: '請輸入標題與連結網址',
+      cooldown_msg: '未達 45 分鐘不更新（剩餘 {m} 分鐘）',
+      updating_msg: '更新天氣資料中...', locating_msg: '定位目前位置中...',
+      checking_upd: '檢查 GitHub 最新版本中...',
+      sec_names: { alert: '警報橫幅（有警報才顯示）', hourly: '逐時預報', daily: '未來預報', metrics: '精簡指標方格' },
+      metric_names: { humidity: '濕度 / 露點', wind: '風向 / 風速', rainToday: '今日雨量 (mm)', aqi: '空氣品質 (AQI)', uv: '紫外線 (UV)', sun: '日出 / 日沒' }
+    },
+    en: {
+      app_title: 'E-Ink Weather', ok: 'OK', cancel: 'Cancel',
+      btn_cities: 'Cities', btn_refresh: 'Refresh', btn_settings: '⚙Settings',
+      loading: 'Loading...', feels_lbl: 'Feels', rain_lbl: 'Rain',
+      modal_cities_title: 'Switch City', btn_close: 'Close',
+      btn_locate_now: '◎ Auto Locate', btn_goto_city_settings: 'Manage Cities & Postal Codes',
+      settings_title: '⚙ Settings', btn_done: 'Done',
+      sec_lang_title: 'Language', sec_lang_sub: 'UI Language', lang_sys: 'System Default',
+      sec_source_title: 'Data Source', sec_source_sub: 'Weather Provider',
+      src_openmeteo: 'Open-Meteo (No Key)', src_metno: 'MET Norway (No Key)', src_cwa: 'CWA Taiwan',
+      cwa_key_lbl: 'CWA API Key:', cwa_key_ph: 'Paste CWA-xxxxxxxx-... key',
+      btn_save_key: 'Save Key', btn_load_file: 'Load from File',
+      sec_mode_title: 'Power & Refresh', sec_mode_sub: 'Display & Battery',
+      sub_mode: 'Power Mode', mode_standby_title: 'Long Standby', mode_standby_desc: 'Allow Deep Doze, auto-refresh on wake',
+      mode_signage_title: 'Desk Signage', mode_signage_desc: 'Keep screen on for plugged-in display',
+      sub_interval: 'Refresh Interval', btn_manual_only: 'Manual Only', unit_hours: 'hr',
+      sub_disp_cache: 'Display, Lockscreen & Cache', lbl_dark_mode: 'Dark Mode', lbl_lockscreen: 'Lockscreen Sync',
+      lbl_cache: 'Offline Cache', btn_clear: 'Clear',
+      doze_note: 'In Long Standby, Android Deep Doze may defer background jobs to save battery; data refreshes automatically on unlock/reconnect once cooldown passes.',
+      sec_layout_title: 'Layout Sections', sec_layout_sub: 'Order & Visibility',
+      sub_metrics_order: 'Metric Items (Order & Toggle)',
+      sec_city_title: 'Cities / Districts', sec_city_sub: '368 TW Townships',
+      sub_locate: 'Location', lbl_auto_locate: 'Auto Locate on Launch',
+      sub_add_city: 'Add Location', city_search_ph: 'Postal code or city (241, Tokyo)', btn_search: 'Search',
+      sub_saved_cities: 'Saved Cities',
+      sec_links_title: 'Reference Web Links', sec_links_sub: 'Open in Browser',
+      sub_add_link: 'Add Custom Link', link_title_ph: 'Title (e.g. CWA Tide)', link_url_ph: 'URL (https://...)', btn_add: 'Add',
+      sec_update_title: 'App Update & Project', lbl_check_update: 'Check GitHub Update',
+      update_track_desc: 'Track ahong717/Eink-weather', btn_check_update: 'Check Update', lbl_github_repo: 'GitHub Repository',
+      sec_attr_title: 'Data Attribution', attr_om: 'Global Weather & AQI / UV, CC BY 4.0',
+      attr_cwa_t: 'CWA Taiwan', attr_cwa_d: 'OpenData Townships & Alerts',
+      attr_ncdr_t: 'NCDR Taiwan', attr_ncdr_d: 'Public Disaster Alerts',
+      attr_missing: 'Missing fields display "—".',
+      hourly_title: 'Hourly', daily_title_prefix: '', daily_title_suffix: '-Day Forecast (Hi / Lo)',
+      d3: '3D', d5: '5D', d7: '7D', today: 'Today',
+      weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+      updated_suffix: 'Updated', offline_tag: ' (Cached)',
+      m_humidity: 'Humidity', m_dew: 'Dew Pt', m_wind: 'Wind', m_rainToday: 'Rain Today',
+      m_aqi: 'AQI', m_uv: 'UV', m_sunrise: 'Sunrise', m_sunset: 'Sunset',
+      on_short: 'ON', off_short: 'OFF', on_long: 'ON', off_long: 'OFF',
+      in_use: '● Active', btn_switch: 'Use', btn_del: 'Delete', btn_open: 'Open',
+      cur_tag: ' (Current)', btn_select: 'Select',
+      no_links: 'No custom links', confirm_del: 'Delete "{name}"?', confirm_del_btn: 'Delete',
+      min_one_city: 'Keep at least one city', need_title_url: 'Please enter both title and URL',
+      cooldown_msg: 'Cooldown: wait {m}m (< 45m)',
+      updating_msg: 'Updating weather...', locating_msg: 'Locating...',
+      checking_upd: 'Checking GitHub releases...',
+      sec_names: { alert: 'Alert Banner (When active)', hourly: 'Hourly Forecast', daily: 'Daily Forecast', metrics: 'Metrics Grid' },
+      metric_names: { humidity: 'Humidity / Dew Pt', wind: 'Wind Dir / Speed', rainToday: 'Rain Today (mm)', aqi: 'Air Quality (AQI)', uv: 'UV Index', sun: 'Sunrise / Sunset' }
+    }
+  };
+
+  function getEffectiveLang() {
+    if (config.lang === 'zh' || config.lang === 'en') return config.lang;
+    if (window.AndroidBridge && window.AndroidBridge.getSystemLanguage) {
+      return window.AndroidBridge.getSystemLanguage() === 'zh' ? 'zh' : 'en';
+    }
+    return (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en';
+  }
+
+  function t(key, vars) {
+    const lang = getEffectiveLang();
+    const dict = I18N[lang] || I18N.zh;
+    let val = dict[key] !== undefined ? dict[key] : (I18N.zh[key] !== undefined ? I18N.zh[key] : key);
+    if (vars && typeof val === 'string') {
+      Object.keys(vars).forEach(k => { val = val.replace('{' + k + '}', vars[k]); });
+    }
+    return val;
+  }
+
+  function trWeather(str) {
+    if (!str || getEffectiveLang() !== 'en') return str;
+    const map = {
+      '晴': 'Clear', '晴天': 'Clear', '晴時多雲': 'Partly Cloudy', '多雲時晴': 'Partly Cloudy',
+      '多雲': 'Cloudy', '陰時多雲': 'Mostly Cloudy', '多雲時陰': 'Mostly Cloudy', '陰天': 'Overcast',
+      '陰': 'Overcast', '短暫雨': 'Light Rain', '短暫陣雨': 'Showers', '陰短暫陣雨': 'Overcast Showers',
+      '多雲短暫陣雨': 'Cloudy Showers', '陣雨': 'Showers', '小雨': 'Light Rain', '中雨': 'Moderate Rain',
+      '大雨': 'Heavy Rain', '雷陣雨': 'Thunderstorm', '局部雷雨': 'Thunderstorm', '霧': 'Fog',
+      '良好': 'Good', '普通': 'Moderate', '對敏感族群不健康': 'Sensitive', '不健康': 'Unhealthy',
+      '低量級': 'Low', '中量級': 'Moderate', '高量級': 'High', '過量級': 'Very High', '危險級': 'Extreme',
+      '無風': 'Calm', '北風': 'N', '東北風': 'NE', '東風': 'E', '東南風': 'SE',
+      '南風': 'S', '西南風': 'SW', '西風': 'W', '西北風': 'NW',
+      '偏北風': 'N', '偏東北風': 'NNE', '偏東風': 'E', '偏東南風': 'ESE',
+      '偏南風': 'S', '偏西南風': 'SW', '偏西風': 'W', '偏西北風': 'NW',
+      '中央氣象署 CWA': 'CWA Taiwan'
+    };
+    return map[str] || str;
+  }
+
+  function applyI18nToDom() {
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      el.textContent = t(el.dataset.i18n);
+    });
+    document.querySelectorAll('[data-i18n-ph]').forEach(el => {
+      el.placeholder = t(el.dataset.i18nPh);
+    });
+  }
 
   // Custom In-App Notice (No window.alert)
   function showNotice(msg, actions) {
@@ -1163,19 +1354,44 @@
   };
 
   function requestRefresh(force) {
-    if (!force && window.AndroidBridge && window.AndroidBridge.isCacheStale) {
-      const cached = loadNativeCachedWeather();
-      if (cached && !window.AndroidBridge.isCacheStale(false)) {
+    const cached = loadNativeCachedWeather();
+    const remMin = (window.AndroidBridge && window.AndroidBridge.getRemainingCooldownMinutes)
+      ? window.AndroidBridge.getRemainingCooldownMinutes()
+      : 0;
+    if (cached && remMin > 0) {
+      weatherData = cached;
+      renderWeather(weatherData, false);
+      if (force) {
+        showStatus(t('cooldown_msg', { m: remMin }));
+        setTimeout(() => showStatus(''), 3000);
+      } else {
+        showStatus('');
+      }
+      return;
+    }
+    if (!force && cached && window.AndroidBridge && window.AndroidBridge.isCacheStale) {
+      if (!window.AndroidBridge.isCacheStale(false)) {
         weatherData = cached;
         showStatus('');
         renderWeather(weatherData, false);
         return;
       }
     }
-    showStatus('更新天氣資料中...');
+    showStatus(t('updating_msg'));
     if (window.AndroidBridge && window.AndroidBridge.fetchWeatherAsync) {
       window.AndroidBridge.fetchWeatherAsync();
     }
+  }
+
+  function switchCityAndLoad() {
+    const cached = loadNativeCachedWeather();
+    if (cached) {
+      weatherData = cached;
+      showStatus('');
+      renderWeather(weatherData, false);
+      return;
+    }
+    requestRefresh(false);
   }
 
   // Lifecycle hooks from MainActivity
@@ -1197,10 +1413,10 @@
 
   function formatDayParts(dateStr, idx) {
     const dayNum = (dateStr && dateStr.length >= 10) ? dateStr.slice(8, 10) : '--';
-    if (idx === 0) return { wk: '今天', dt: dayNum };
+    if (idx === 0) return { wk: t('today'), dt: dayNum };
     const d = new Date(dateStr + 'T00:00:00');
-    const days = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
-    return { wk: days[d.getDay()] || '--', dt: dayNum };
+    const days = t('weekdays');
+    return { wk: (Array.isArray(days) ? days[d.getDay()] : '--') || '--', dt: dayNum };
   }
 
   function formatPopDisplay(popVal, icon, unit) {
@@ -1213,6 +1429,7 @@
   }
 
   function renderWeather(data, isOffline) {
+    applyI18nToDom();
     if (!data) return;
     const city = getActiveCity();
     const c = data.current || {};
@@ -1220,14 +1437,14 @@
     document.getElementById('ui-city').textContent = city.name;
     document.getElementById('ui-hero-icon').innerHTML = getWeatherSvg(c.icon || 'cloud');
     document.getElementById('ui-temp').textContent = (c.temp || '—') + '°';
-    document.getElementById('ui-cond').textContent = c.cond || '—';
+    document.getElementById('ui-cond').textContent = trWeather(c.cond || '—');
     document.getElementById('ui-feels').textContent = (c.feels || '—') + '°';
     document.getElementById('ui-pop').textContent = formatPopDisplay(c.pop, c.icon, popUnit);
     const dt = new Date(data.updatedAt || Date.now());
     const hh = String(dt.getHours()).padStart(2, '0');
     const mm = String(dt.getMinutes()).padStart(2, '0');
-    const srcText = data.sourceName || data.attribution || 'Open-Meteo';
-    document.getElementById('ui-source-label').textContent = `${srcText} · ${hh}:${mm} 更新${isOffline ? '（離線）' : ''}`;
+    const srcText = trWeather(data.sourceName || data.attribution || 'Open-Meteo');
+    document.getElementById('ui-source-label').textContent = `${srcText} · ${hh}:${mm} ${t('updated_suffix')}${isOffline ? t('offline_tag') : ''}`;
     document.getElementById('ui-updated-at').textContent = '';
 
     const container = document.getElementById('sections-container');
@@ -1255,7 +1472,7 @@
         if (hourlyPage < 0) hourlyPage = 1;
         box.innerHTML = `
           <div class="section-head">
-            <div class="section-title">逐時預報</div>
+            <div class="section-title">${t('hourly_title')}</div>
             <div class="btn-group">
               <button class="hourly-arrow" id="btn-hr-prev" aria-label="上一頁"><svg viewBox="0 0 10 22"><path d="M8 2 L2 11 L8 20" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
               <button class="hourly-page-btn" id="hr-page-lbl" title="回到現在">${hourlyPage}/${totalPages}</button>
@@ -1277,11 +1494,11 @@
 
         box.innerHTML = `
           <div class="section-head">
-            <div class="section-title">未來 ${slice.length || daysCount} 天（高低溫）</div>
+            <div class="section-title">${t('daily_title_prefix')}${slice.length || daysCount}${t('daily_title_suffix')}</div>
             <div class="btn-group day-tabs">
-              <button class="${daysCount === 3 ? 'active' : ''}" data-days="3">3天</button>
-              <button class="${daysCount === 5 ? 'active' : ''}" data-days="5">5天</button>
-              <button class="${daysCount === 7 ? 'active' : ''}" data-days="7">7天</button>
+              <button class="${daysCount === 3 ? 'active' : ''}" data-days="3">${t('d3')}</button>
+              <button class="${daysCount === 5 ? 'active' : ''}" data-days="5">${t('d5')}</button>
+              <button class="${daysCount === 7 ? 'active' : ''}" data-days="7">${t('d7')}</button>
             </div>
           </div>
           <div class="daily-cols" style="grid-template-columns:repeat(${Math.max(1, slice.length)}, 1fr);">
@@ -1321,19 +1538,20 @@
         if (items.length === 0) return;
         const box = document.createElement('div');
         box.className = 'section section-metrics';
-        const lastRowStart = Math.floor((items.length - 1) / 3) * 3;
+        const total = items.length;
+        const lastRowStart = Math.floor((total - 1) / 3) * 3;
+        const lastRowCount = total - lastRowStart;
         const metricHtml = items.map((m, idx) => {
-          const cls = idx >= lastRowStart ? 'metric-cell last-row' : 'metric-cell';
-          if (m.id === 'humidity') return `<div class="${cls}"><div class="metric-label">濕度</div><div class="metric-val-wrap"><span class="metric-val">${c.humidity || '—'}</span><span class="metric-unit">%</span></div><div class="metric-sub">露點 ${c.dewPoint || '—'}°</div></div>`;
-          if (m.id === 'wind') return `<div class="${cls}"><div class="metric-label">風</div><div class="metric-val-wrap"><span class="metric-val">${c.windDir || '—'}</span></div><div class="metric-sub">${c.windSpeed || '—'} m/s</div></div>`;
-          if (m.id === 'pressure') return `<div class="${cls}"><div class="metric-label">氣壓</div><div class="metric-val-wrap"><span class="metric-val">${c.pressure || '—'}</span><span class="metric-unit">hPa</span></div></div>`;
-          if (m.id === 'visibility') return `<div class="${cls}"><div class="metric-label">能見度</div><div class="metric-val-wrap"><span class="metric-val">${c.visibility || '—'}</span><span class="metric-unit">km</span></div></div>`;
-          if (m.id === 'rainToday') return `<div class="${cls}"><div class="metric-label">今日雨量</div><div class="metric-val-wrap"><span class="metric-val">${c.rainToday || '—'}</span><span class="metric-unit">mm</span></div></div>`;
-          if (m.id === 'aqi') return `<div class="${cls}"><div class="metric-label">AQI</div><div class="metric-val-wrap"><span class="metric-val">${c.aqi || '—'}</span></div><div class="metric-sub">${c.aqiLabel || '—'}</div></div>`;
-          if (m.id === 'uv') return `<div class="${cls}"><div class="metric-label">UV</div><div class="metric-val-wrap"><span class="metric-val">${c.uv || '—'}</span></div><div class="metric-sub">${c.uvLabel || '—'}</div></div>`;
-          if (m.id === 'sunrise') return `<div class="${cls}"><div class="metric-label">日出</div><div class="metric-val-wrap"><span class="metric-val">${c.sunrise || '—'}</span></div></div>`;
-          if (m.id === 'sunset') return `<div class="${cls}"><div class="metric-label">日沒</div><div class="metric-val-wrap"><span class="metric-val">${c.sunset || '—'}</span></div></div>`;
-          if (m.id === 'daylight') return `<div class="${cls}"><div class="metric-label">白晝</div><div class="metric-val-wrap"><span class="metric-val">${c.daylight || '—'}</span></div></div>`;
+          const isLastRow = idx >= lastRowStart;
+          const isRowEnd = (idx === total - 1) || ((idx % 3) === 2);
+          const spanCls = (isLastRow && lastRowCount === 2) ? ' span-3' : ((isLastRow && lastRowCount === 1) ? ' span-6' : '');
+          const cls = 'metric-cell' + (isLastRow ? ' last-row' : '') + (isRowEnd ? ' row-end' : '') + spanCls;
+          if (m.id === 'humidity') return `<div class="${cls}"><div class="metric-label">${t('m_humidity')}</div><div class="metric-val-wrap"><span class="metric-val">${c.humidity || '—'}</span><span class="metric-unit">%</span></div><div class="metric-sub">${t('m_dew')} ${c.dewPoint || '—'}°</div></div>`;
+          if (m.id === 'wind') return `<div class="${cls}"><div class="metric-label">${t('m_wind')}</div><div class="metric-val-wrap"><span class="metric-val">${trWeather(c.windDir || '—')}</span></div><div class="metric-sub">${c.windSpeed || '—'} m/s</div></div>`;
+          if (m.id === 'rainToday') return `<div class="${cls}"><div class="metric-label">${t('m_rainToday')}</div><div class="metric-val-wrap"><span class="metric-val">${c.rainToday || '—'}</span><span class="metric-unit">mm</span></div></div>`;
+          if (m.id === 'aqi') return `<div class="${cls}"><div class="metric-label">${t('m_aqi')}</div><div class="metric-val-wrap"><span class="metric-val">${c.aqi || '—'}</span></div><div class="metric-sub">${trWeather(c.aqiLabel || '—')}</div></div>`;
+          if (m.id === 'uv') return `<div class="${cls}"><div class="metric-label">${t('m_uv')}</div><div class="metric-val-wrap"><span class="metric-val">${c.uv || '—'}</span></div><div class="metric-sub">${trWeather(c.uvLabel || '—')}</div></div>`;
+          if (m.id === 'sun') return `<div class="${cls}"><div class="metric-label">${t('m_sunrise')}</div><div class="metric-val-wrap"><span class="metric-val">${c.sunrise || '—'}</span></div><div class="metric-sub">${t('m_sunset')} ${c.sunset || '—'}</div></div>`;
           return '';
         }).join('');
         box.innerHTML = `<div class="metrics-grid">${metricHtml}</div>`;
@@ -1427,12 +1645,13 @@
   }
 
   function openCitiesModal() {
+    applyI18nToDom();
     const list = document.getElementById('quick-city-list');
     const sorted = sortCitiesByCounty(config.cities);
     list.innerHTML = sorted.map(c => `
       <div class="list-item">
-        <div class="list-item-name">${c.name}${c.id === config.activeCityId ? '（目前）' : ''}</div>
-        <button data-cid="${c.id}" class="${c.id === config.activeCityId ? 'active' : ''}">選擇</button>
+        <div class="list-item-name">${c.name}${c.id === config.activeCityId ? t('cur_tag') : ''}</div>
+        <button data-cid="${c.id}" class="${c.id === config.activeCityId ? 'active' : ''}">${t('btn_select')}</button>
       </div>
     `).join('');
     list.querySelectorAll('button').forEach(b => {
@@ -1441,7 +1660,7 @@
         hourlyPage = 1;
         saveNativeConfig();
         closeAllModals();
-        requestRefresh(false);
+        switchCityAndLoad();
       };
     });
     document.getElementById('modal-cities').classList.add('open');
@@ -1535,17 +1754,36 @@
     if (l) l.textContent = isOn ? onText : offText;
   }
 
+  function escapeHtml(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  let citySwitchedInSettings = false;
+
   function renderSettingsUI() {
     applyTheme();
+    applyI18nToDom();
+    const curLang = config.lang || 'sys';
+    const lSys = document.getElementById('lang-sys');
+    const lZh = document.getElementById('lang-zh');
+    const lEn = document.getElementById('lang-en');
+    if (lSys) lSys.classList.toggle('selected', curLang === 'sys');
+    if (lZh) lZh.classList.toggle('selected', curLang === 'zh');
+    if (lEn) lEn.classList.toggle('selected', curLang === 'en');
+
     const sOm = document.getElementById('src-openmeteo');
     const sMn = document.getElementById('src-metno');
     const sCw = document.getElementById('src-cwa');
     sOm.classList.toggle('selected', config.source === 'openmeteo');
     sMn.classList.toggle('selected', config.source === 'metno');
     sCw.classList.toggle('selected', config.source === 'cwa');
-    sOm.textContent = (config.source === 'openmeteo' ? '✓ ' : '') + 'Open-Meteo（免 Key）';
-    sMn.textContent = (config.source === 'metno' ? '✓ ' : '') + 'MET Norway（免 Key）';
-    sCw.textContent = (config.source === 'cwa' ? '✓ ' : '') + '中央氣象署 CWA';
+    sOm.textContent = (config.source === 'openmeteo' ? '✓ ' : '') + t('src_openmeteo');
+    sMn.textContent = (config.source === 'metno' ? '✓ ' : '') + t('src_metno');
+    sCw.textContent = (config.source === 'cwa' ? '✓ ' : '') + t('src_cwa');
 
     document.getElementById('cwa-key-wrap').style.display = config.source === 'cwa' ? 'block' : 'none';
     document.getElementById('input-cwa-key').value = config.cwaKey || '';
@@ -1559,22 +1797,23 @@
     document.getElementById('btn-interval-manual').classList.toggle('selected', Number(config.refreshHours) === 0);
     document.getElementById('input-interval-hours').value = config.refreshHours;
 
-    renderToggle('tog-dark-mode', 'lbl-dark-mode', !!config.darkMode, '開', '關');
-    renderToggle('tog-auto-lockscreen', 'lbl-auto-lockscreen', !!config.autoLockscreen, '開', '關');
-    renderToggle('tog-auto-locate', 'lbl-auto-locate', !!config.autoLocateOnLaunch, '開', '關');
+    renderToggle('tog-dark-mode', 'lbl-dark-mode', !!config.darkMode, t('on_short'), t('off_short'));
+    renderToggle('tog-auto-lockscreen', 'lbl-auto-lockscreen', !!config.autoLockscreen, t('on_short'), t('off_short'));
+    renderToggle('tog-auto-locate', 'lbl-auto-locate', !!config.autoLocateOnLaunch, t('on_short'), t('off_short'));
 
     const cnt = (window.AndroidBridge && window.AndroidBridge.getCacheCount) ? window.AndroidBridge.getCacheCount() : 0;
-    document.getElementById('cache-info-note').textContent = `目前 ${cnt} 筆（原生統一快取）`;
+    document.getElementById('cache-info-note').textContent = getEffectiveLang() === 'en' ? `${cnt} cached entries` : `目前 ${cnt} 筆（原生統一快取）`;
 
+    const secNames = t('sec_names');
     const secList = document.getElementById('section-order-list');
     secList.innerHTML = (config.sections || []).map((s, idx) => `
       <div class="s-row-card">
-        <div class="s-row-title" style="flex:1;">${s.name}</div>
+        <div class="s-row-title" style="flex:1;">${(secNames && secNames[s.id]) || s.name}</div>
         <button class="s-circle-btn" data-act="up" data-idx="${idx}">↑</button>
         <button class="s-circle-btn" data-act="dn" data-idx="${idx}">↓</button>
         <div class="s-toggle-wrap" data-act="tog" data-idx="${idx}">
           <span class="s-toggle ${s.enabled ? 'on' : ''}"></span>
-          <span class="s-toggle-lbl">${s.enabled ? '開啟' : '關閉'}</span>
+          <span class="s-toggle-lbl">${s.enabled ? t('on_long') : t('off_long')}</span>
         </div>
       </div>
     `).join('');
@@ -1602,15 +1841,16 @@
         { id: 'wind', name: '風向 / 風速', enabled: true }
       ];
     }
+    const mNames = t('metric_names');
     const mList = document.getElementById('metric-order-list');
     mList.innerHTML = config.metricItems.map((m, idx) => `
       <div class="s-row-card sub-indent">
-        <div class="s-row-title" style="flex:1;">${m.name}</div>
+        <div class="s-row-title" style="flex:1;">${(mNames && mNames[m.id]) || m.name}</div>
         <button class="s-circle-btn" data-mact="up" data-idx="${idx}">↑</button>
         <button class="s-circle-btn" data-mact="dn" data-idx="${idx}">↓</button>
         <div class="s-toggle-wrap" data-mact="tog" data-idx="${idx}">
           <span class="s-toggle ${m.enabled ? 'on' : ''}"></span>
-          <span class="s-toggle-lbl">${m.enabled ? '開啟' : '關閉'}</span>
+          <span class="s-toggle-lbl">${m.enabled ? t('on_long') : t('off_long')}</span>
         </div>
       </div>
     `).join('');
@@ -1636,8 +1876,8 @@
       return `
         <div class="s-row-card ${isActive ? 'selected' : ''}">
           <div class="s-row-title" style="flex:1;">${c.name}</div>
-          <button class="pill-btn ${isActive ? 'selected' : ''}" data-act="use" data-idx="${idx}">${isActive ? '● 使用中' : '切換'}</button>
-          <button class="pill-btn" data-act="del" data-idx="${idx}">刪除</button>
+          <button class="pill-btn ${isActive ? 'selected' : ''}" data-act="use" data-idx="${idx}">${isActive ? t('in_use') : t('btn_switch')}</button>
+          <button class="pill-btn" data-act="del" data-idx="${idx}">${t('btn_del')}</button>
         </div>
       `;
     }).join('');
@@ -1647,24 +1887,80 @@
         if (b.dataset.act === 'use') {
           config.activeCityId = config.cities[i].id;
           hourlyPage = 1;
+          citySwitchedInSettings = true;
           saveNativeConfig();
           renderSettingsUI();
-          requestRefresh(false);
+          switchCityAndLoad();
         } else if (b.dataset.act === 'del') {
           if (config.cities.length <= 1) {
-            showNotice('至少需保留一個城市');
+            showNotice(t('min_one_city'));
             return;
           }
-          const removed = config.cities.splice(i, 1)[0];
-          if (config.activeCityId === removed.id) config.activeCityId = config.cities[0].id;
-          saveNativeConfig();
-          renderSettingsUI();
+          const targetCity = config.cities[i];
+          showNotice(t('confirm_del', { name: targetCity ? targetCity.name : '' }), [
+            {
+              label: t('confirm_del_btn'),
+              onClick: () => {
+                const removed = config.cities.splice(i, 1)[0];
+                if (removed && config.activeCityId === removed.id) config.activeCityId = config.cities[0].id;
+                saveNativeConfig();
+                renderSettingsUI();
+              }
+            },
+            { label: t('cancel') }
+          ]);
         }
       };
     });
+    if (!Array.isArray(config.infoLinks)) {
+      config.infoLinks = [{ title: '潮汐預報（中央氣象署）', url: 'https://www.cwa.gov.tw/V8/C/M/tide.html' }];
+    }
+    const lList = document.getElementById('settings-links-list');
+    if (lList) {
+      if (config.infoLinks.length === 0) {
+        lList.innerHTML = `<div class="small-note" style="margin-bottom:6px;">${t('no_links')}</div>`;
+      } else {
+        lList.innerHTML = config.infoLinks.map((lnk, idx) => `
+          <div class="s-row-card" style="margin-bottom:6px;gap:6px;">
+            <div style="flex:1;min-width:0;cursor:pointer;" data-lact="open" data-idx="${idx}">
+              <div class="s-row-title" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(lnk.title)}</div>
+              <div class="s-row-desc" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(lnk.url)}</div>
+            </div>
+            <button class="pill-btn" data-lact="open" data-idx="${idx}">${t('btn_open')}</button>
+            <button class="pill-btn" data-lact="del" data-idx="${idx}">${t('btn_del')}</button>
+          </div>
+        `).join('');
+        lList.querySelectorAll('[data-lact]').forEach(el => {
+          el.onclick = () => {
+            const idx = Number(el.dataset.idx);
+            const act = el.dataset.lact;
+            if (act === 'open') {
+              const target = config.infoLinks[idx];
+              if (target && target.url && window.AndroidBridge && window.AndroidBridge.openExternalUrl) {
+                window.AndroidBridge.openExternalUrl(target.url);
+              }
+            } else if (act === 'del') {
+              const targetLink = config.infoLinks[idx];
+              showNotice(t('confirm_del', { name: targetLink ? targetLink.title : '' }), [
+                {
+                  label: t('confirm_del_btn'),
+                  onClick: () => {
+                    config.infoLinks.splice(idx, 1);
+                    saveNativeConfig();
+                    renderSettingsUI();
+                  }
+                },
+                { label: t('cancel') }
+              ]);
+            }
+          };
+        });
+      }
+    }
   }
 
   function openSettingsModal() {
+    citySwitchedInSettings = false;
     ensureTownshipsLoaded();
     renderSettingsUI();
     document.getElementById('modal-settings').classList.add('open');
@@ -1747,7 +2043,7 @@
     closeAllModals();
     if (cityChanged) {
       if (noteOrErr) showStatus(noteOrErr);
-      requestRefresh(false);
+      switchCityAndLoad();
     } else {
       showStatus(`目前仍在「${cityObj.name}」`);
       setTimeout(() => showStatus(''), 2000);
@@ -1824,12 +2120,22 @@
   document.getElementById('btn-settings').onclick = openSettingsModal;
   document.getElementById('btn-close-settings').onclick = () => {
     closeAllModals();
-    requestRefresh(false);
+    if (weatherData) renderWeather(weatherData, false);
+    if (citySwitchedInSettings) {
+      citySwitchedInSettings = false;
+      switchCityAndLoad();
+    } else {
+      requestRefresh(false);
+    }
   };
 
-  document.getElementById('src-openmeteo').onclick = () => { config.source = 'openmeteo'; saveNativeConfig(); renderSettingsUI(); };
-  document.getElementById('src-metno').onclick = () => { config.source = 'metno'; saveNativeConfig(); renderSettingsUI(); };
-  document.getElementById('src-cwa').onclick = () => { config.source = 'cwa'; saveNativeConfig(); renderSettingsUI(); };
+  document.getElementById('lang-sys').onclick = () => { config.lang = 'sys'; saveNativeConfig(); renderSettingsUI(); if (weatherData) renderWeather(weatherData, false); };
+  document.getElementById('lang-zh').onclick = () => { config.lang = 'zh'; saveNativeConfig(); renderSettingsUI(); if (weatherData) renderWeather(weatherData, false); };
+  document.getElementById('lang-en').onclick = () => { config.lang = 'en'; saveNativeConfig(); renderSettingsUI(); if (weatherData) renderWeather(weatherData, false); };
+
+  document.getElementById('src-openmeteo').onclick = () => { config.source = 'openmeteo'; citySwitchedInSettings = false; saveNativeConfig(); renderSettingsUI(); };
+  document.getElementById('src-metno').onclick = () => { config.source = 'metno'; citySwitchedInSettings = false; saveNativeConfig(); renderSettingsUI(); };
+  document.getElementById('src-cwa').onclick = () => { config.source = 'cwa'; citySwitchedInSettings = false; saveNativeConfig(); renderSettingsUI(); };
   if (window.AndroidBridge && window.AndroidBridge.getAppVersion) {
     const vEl = document.getElementById('app-ver-sub');
     if (vEl) vEl.textContent = 'v' + window.AndroidBridge.getAppVersion();
@@ -2012,14 +2318,41 @@
     }
   };
 
-  document.getElementById('btn-tide-link').onclick = () => {
-    if (window.AndroidBridge && window.AndroidBridge.openExternalUrl) {
-      window.AndroidBridge.openExternalUrl('https://www.cwa.gov.tw/V8/C/M/tide.html');
-    }
-  };
+  const btnAddLink = document.getElementById('btn-add-link');
+  if (btnAddLink) {
+    btnAddLink.onclick = () => {
+      const titleEl = document.getElementById('input-link-title');
+      const urlEl = document.getElementById('input-link-url');
+      const title = titleEl ? titleEl.value.trim() : '';
+      let url = urlEl ? urlEl.value.trim() : '';
+      if (!title || !url) {
+        showNotice('請輸入標題與連結網址');
+        return;
+      }
+      if (!/^https?:\/\//i.test(url)) {
+        url = 'https://' + url;
+      }
+      if (!Array.isArray(config.infoLinks)) config.infoLinks = [];
+      config.infoLinks.push({ title, url });
+      saveNativeConfig();
+      if (titleEl) titleEl.value = '';
+      if (urlEl) urlEl.value = '';
+      renderSettingsUI();
+    };
+  }
+
+  const btnGithubRepo = document.getElementById('btn-github-repo');
+  if (btnGithubRepo) {
+    btnGithubRepo.onclick = () => {
+      if (window.AndroidBridge && window.AndroidBridge.openExternalUrl) {
+        window.AndroidBridge.openExternalUrl('https://github.com/ahong717/Eink-weather');
+      }
+    };
+  }
 
   // Startup
   applyTheme();
+  applyI18nToDom();
   if (weatherData) {
     renderWeather(weatherData, false);
   }
