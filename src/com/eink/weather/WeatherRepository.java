@@ -167,7 +167,7 @@ public class WeatherRepository {
 
     public static String getActiveCacheKey(JSONObject cfg) {
         String src = cfg.optString("source", "openmeteo");
-        String cid = cfg.optString("activeCityId", "tp_daan");
+        String cid = getActiveCity(cfg).optString("id");
         return src + ":" + cid;
     }
 
@@ -179,7 +179,8 @@ public class WeatherRepository {
                 JSONObject c = cities.optJSONObject(i);
                 if (c != null && activeId.equals(c.optString("id"))) return c;
             }
-            if (cities.length() > 0) return cities.optJSONObject(0);
+            JSONObject first = cities.optJSONObject(0);
+            if (first != null) return first;
         }
         JSONObject fallback = new JSONObject();
         try {
@@ -342,7 +343,10 @@ public class WeatherRepository {
     }
 
     public static FetchResult fetchAndCache(Context ctx) {
-        JSONObject cfg = getConfig(ctx);
+        return fetchAndCache(ctx, getConfig(ctx));
+    }
+
+    static FetchResult fetchAndCache(Context ctx, JSONObject cfg) {
         JSONObject city = getActiveCity(cfg);
         String source = cfg.optString("source", "openmeteo");
         String cacheKey = source + ":" + city.optString("id");
@@ -368,15 +372,25 @@ public class WeatherRepository {
     }
 
     public static String httpGet(String urlStr, String userAgent) throws Exception {
+        return httpGet(urlStr, userAgent, true, "application/json");
+    }
+
+    static String httpGetWithoutRedirects(String urlStr) throws Exception {
+        return httpGet(urlStr, null, false, "application/xml, text/xml, */*");
+    }
+
+    private static String httpGet(String urlStr, String userAgent, boolean followRedirects, String accept)
+            throws Exception {
         HttpURLConnection conn = null;
         try {
             URL url = new URL(urlStr);
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("GET");
+            conn.setInstanceFollowRedirects(followRedirects);
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(15000);
             conn.setRequestProperty("User-Agent", userAgent != null ? userAgent : UA_DEFAULT);
-            conn.setRequestProperty("Accept", "application/json");
+            conn.setRequestProperty("Accept", accept);
             int status = conn.getResponseCode();
             InputStream is = (status >= 200 && status < 400) ? conn.getInputStream() : conn.getErrorStream();
             StringBuilder sb = new StringBuilder();
@@ -409,167 +423,6 @@ public class WeatherRepository {
         }
     }
 
-    private static JSONArray fetchAllAlerts(JSONObject cfg, JSONObject city) {
-        JSONArray out = new JSONArray();
-        String county = city.optString("cwaCounty", "");
-        // 1. NCDR keyless alerts
-        try {
-            String raw = httpGet("https://alerts.ncdr.nat.gov.tw/JSONAtomFeed.ashx", UA_DEFAULT);
-            JSONObject root = new JSONObject(raw);
-            JSONArray entries = root.optJSONArray("entry");
-            long now = System.currentTimeMillis();
-            if (entries != null) {
-                for (int i = 0; i < entries.length(); i++) {
-                    JSONObject e = entries.optJSONObject(i);
-                    if (e == null) continue;
-                    String expires = e.optString("expires", "");
-                    long expMs = parseIsoTime(expires);
-                    if (expMs > 0 && expMs < now) continue;
-                    if (expMs <= 0) {
-                        long updMs = parseIsoTime(e.optString("updated", ""));
-                        if (updMs > 0 && (now - updMs) > 24L * 3600L * 1000L) continue;
-                    }
-
-                    JSONObject cat = e.optJSONObject("category");
-                    String term = cat != null ? cat.optString("@term", "") : "";
-                    String title = e.optString("title", "");
-                    String summary = "";
-                    Object sumObj = e.opt("summary");
-                    if (sumObj instanceof JSONObject) summary = ((JSONObject) sumObj).optString("#text", "");
-                    else if (sumObj != null) summary = String.valueOf(sumObj);
-
-                    boolean isWeather = term.contains("氣象") || term.contains("颱風") || term.contains("豪雨")
-                        || term.contains("低溫") || term.contains("強風") || term.contains("濃霧")
-                        || title.contains("颱風") || title.contains("雨") || title.contains("風") || title.contains("低溫");
-                    if (!isWeather) continue;
-
-                    boolean matchesArea = county.isEmpty() || title.contains("颱風") || summary.contains(county)
-                        || summary.contains(county.replace("臺", "台")) || summary.contains("臺灣") || summary.contains("台灣");
-                    if (matchesArea) {
-                        JSONObject a = new JSONObject();
-                        String cleanTitle = title.isEmpty() ? term : title;
-                        String cleanSum = summary.replaceAll("\\s+", " ").trim();
-                        String eff = e.optString("effective", e.optString("updated", ""));
-                        String exp = e.optString("expires", "");
-                        String timeRange = "";
-                        if (!eff.isEmpty() && eff.length() >= 16) timeRange = eff.substring(5, 16).replace("T", " ");
-                        if (!exp.isEmpty() && exp.length() >= 16) {
-                            String expShort = exp.substring(5, 16).replace("T", " ");
-                            timeRange = timeRange.isEmpty() ? ("至 " + expShort) : (timeRange + " ~ " + expShort);
-                        }
-                        a.put("title", cleanTitle);
-                        a.put("source", "NCDR 民生示警");
-                        a.put("timeRange", timeRange);
-                        a.put("desc", cleanSum.isEmpty() ? term : trimText(cleanSum, 60));
-                        a.put("fullDesc", cleanSum.isEmpty() ? cleanTitle : cleanSum);
-                        out.put(a);
-                    }
-                }
-            }
-        } catch (Exception ignored) {}
-
-        // 2. CWA Alerts if CWA source or CWA Key present
-        String key = cfg.optString("cwaKey", "").trim();
-        if (!key.isEmpty()) {
-            try {
-                String encKey = URLEncoder.encode(key, "UTF-8");
-                long now = System.currentTimeMillis();
-                long maxAge = 24L * 3600L * 1000L;
-                String[] dsIds = {"W-C0034-005", "W-C0034-001"};
-                for (String dsId : dsIds) {
-                    try {
-                        String raw = httpGet("https://opendata.cwa.gov.tw/api/v1/rest/datastore/" + dsId + "?Authorization=" + encKey, UA_DEFAULT);
-                        JSONObject rec = new JSONObject(raw).optJSONObject("records");
-                        if (rec == null) continue;
-                        JSONObject tc = rec.optJSONObject("tropicalCyclones");
-                        if (tc == null) tc = rec.optJSONObject("TropicalCyclones");
-                        if (tc == null) continue;
-                        JSONArray list = tc.optJSONArray("tropicalCyclone");
-                        if (list == null) list = tc.optJSONArray("TropicalCyclone");
-                        if (list == null) continue;
-                        for (int i = 0; i < list.length(); i++) {
-                            JSONObject item = list.optJSONObject(i);
-                            if (item == null) continue;
-                            long latestMs = 0;
-                            String latestStr = "";
-                            JSONObject ad = item.optJSONObject("analysisData");
-                            if (ad == null) ad = item.optJSONObject("AnalysisData");
-                            JSONArray fixes = ad != null ? (ad.optJSONArray("fix") != null ? ad.optJSONArray("fix") : ad.optJSONArray("Fix")) : null;
-                            if (fixes != null) {
-                                for (int j = 0; j < fixes.length(); j++) {
-                                    JSONObject f = fixes.optJSONObject(j);
-                                    if (f == null) continue;
-                                    String tStr = optAny(f, "fixTime", "FixTime", "DateTime", "dateTime");
-                                    long ms = parseIsoTime(tStr);
-                                    if (ms > latestMs) { latestMs = ms; latestStr = tStr; }
-                                }
-                            }
-                            if (latestMs > 0 && (now - latestMs) <= maxAge) {
-                                String name = optAny(item, "cwaTyphoonName", "CwaTyphoonName", "typhoonName", "TyphoonName");
-                                if (name.isEmpty()) name = "颱風警報/消息";
-                                String fixShort = latestStr.substring(0, Math.min(16, latestStr.length())).replace("T", " ");
-                                JSONObject a = new JSONObject();
-                                a.put("title", "颱風動態：" + name);
-                                a.put("source", "中央氣象署");
-                                a.put("timeRange", "定位 " + fixShort);
-                                a.put("desc", "最新定位 " + fixShort);
-                                a.put("fullDesc", "颱風名稱：" + name + "\n最新定位時間：" + fixShort + "\n請留意中央氣象署最新颱風動態與警報資訊。");
-                                out.put(a);
-                            }
-                        }
-                    } catch (Exception ignored) {}
-                }
-                try {
-                    String raw = httpGet("https://opendata.cwa.gov.tw/api/v1/rest/datastore/W-C0033-001?Authorization=" + encKey, UA_DEFAULT);
-                    JSONObject rec = new JSONObject(raw).optJSONObject("records");
-                    JSONArray locs = rec != null ? rec.optJSONArray("location") : null;
-                    if (locs != null) {
-                        for (int i = 0; i < locs.length(); i++) {
-                            JSONObject loc = locs.optJSONObject(i);
-                            if (loc == null) continue;
-                            String ln = loc.optString("locationName", "");
-                            boolean match = county.isEmpty() || ln.contains(county) || county.contains(ln);
-                            JSONObject hc = loc.optJSONObject("hazardConditions");
-                            JSONArray haz = hc != null ? hc.optJSONArray("hazards") : null;
-                            if (match && haz != null) {
-                                for (int j = 0; j < haz.length(); j++) {
-                                    JSONObject h = haz.optJSONObject(j);
-                                    if (h == null) continue;
-                                    String startT = "";
-                                    String endT = "";
-                                    JSONObject vt = h.optJSONObject("validTime");
-                                    if (vt != null) {
-                                        startT = vt.optString("startTime", "");
-                                        endT = vt.optString("endTime", "");
-                                        long endMs = parseIsoTime(endT);
-                                        if (endMs > 0 && endMs < now) continue;
-                                    }
-                                    JSONObject info = h.optJSONObject("info");
-                                    String phen = info != null ? info.optString("phenomena", "天氣警特報") : "天氣警特報";
-                                    String sig = info != null ? info.optString("significance", "") : "";
-                                    String tr = "";
-                                    if (startT.length() >= 16) tr = startT.substring(5, 16).replace("T", " ");
-                                    if (endT.length() >= 16) {
-                                        String es = endT.substring(5, 16).replace("T", " ");
-                                        tr = tr.isEmpty() ? ("至 " + es) : (tr + " ~ " + es);
-                                    }
-                                    JSONObject a = new JSONObject();
-                                    a.put("title", ln + " " + phen + sig);
-                                    a.put("source", "中央氣象署");
-                                    a.put("timeRange", tr);
-                                    a.put("desc", tr.isEmpty() ? (phen + sig + "生效中") : tr);
-                                    a.put("fullDesc", ln + "發布" + phen + sig + (tr.isEmpty() ? "" : "\n有效時段：" + tr) + "\n請留意最新天氣變化並注意安全。");
-                                    out.put(a);
-                                }
-                            }
-                        }
-                    }
-                } catch (Exception ignored) {}
-            } catch (Exception ignored) {}
-        }
-        return out;
-    }
-
     private static JSONObject fetchOpenMeteo(JSONObject cfg, JSONObject city) throws Exception {
         double lat = city.optDouble("lat", 25.033);
         double lon = city.optDouble("lon", 121.5654);
@@ -582,7 +435,6 @@ public class WeatherRepository {
         JSONObject wx = new JSONObject(httpGet(url, UA_DEFAULT));
         long receivedAt = System.currentTimeMillis();
         JSONObject aqiCur = fetchAirQuality(lat, lon);
-        JSONArray alerts = fetchAllAlerts(cfg, city);
 
         JSONObject cur = wx.optJSONObject("current");
         if (cur == null) cur = new JSONObject();
@@ -689,7 +541,6 @@ public class WeatherRepository {
         out.put("forecastZone", forecastZone);
         out.put("rainPeriods", rainPeriods);
         out.put("daily", daily);
-        out.put("alerts", alerts);
         JSONObject trace = new JSONObject();
         putTrace(trace, sourceTrace("Open-Meteo", "Forecast / current", "預報",
                 receivedAt, cur.optString("time"), ""), "temp", "feels", "cond", "humidity", "dewPoint", "windDir", "windSpeed");
@@ -715,7 +566,6 @@ public class WeatherRepository {
         JSONObject root = new JSONObject(httpGet(url, UA_DEFAULT));
         long receivedAt = System.currentTimeMillis();
         JSONObject aqiCur = fetchAirQuality(lat, lon);
-        JSONArray alerts = fetchAllAlerts(cfg, city);
 
         JSONObject props = root.optJSONObject("properties");
         JSONArray ts = props != null ? props.optJSONArray("timeseries") : new JSONArray();
@@ -848,7 +698,6 @@ public class WeatherRepository {
         out.put("pastHourly", pastHourly);
         out.put("futureHourly", futureHourly);
         out.put("daily", daily);
-        out.put("alerts", alerts);
         JSONObject trace = new JSONObject();
         putTrace(trace, sourceTrace("MET Norway", "Locationforecast 2.0 / instant", "預報",
                 receivedAt, curEntry.optString("time"), ""), "temp", "humidity", "dewPoint", "windDir", "windSpeed");
@@ -920,7 +769,6 @@ public class WeatherRepository {
         } catch (Exception ignored) {}
 
         JSONObject aqiCur = fetchAirQuality(city.optDouble("lat", 25.033), city.optDouble("lon", 121.5654));
-        JSONArray alerts = fetchAllAlerts(cfg, city);
 
         JSONObject loc36 = d36.optJSONObject("records").optJSONArray("location").optJSONObject(0);
         String wx36 = getCwa36Elem(loc36, "Wx", "多雲");
@@ -1064,7 +912,6 @@ public class WeatherRepository {
         out.put("forecastZone", "Asia/Taipei");
         out.put("rainPeriods", cwaRainPeriods(elPoP));
         out.put("daily", daily);
-        out.put("alerts", alerts);
         JSONObject trace = new JSONObject();
         String returned3 = loc3 == null ? "" : optAny(loc3, "LocationName", "locationName");
         String returned7 = loc7 == null ? "" : optAny(loc7, "LocationName", "locationName");
@@ -1314,11 +1161,6 @@ public class WeatherRepository {
 
     private static String roundStrOrDash(String s) {
         try { return String.valueOf(Math.round(Double.parseDouble(s))); } catch (Exception e) { return "—"; }
-    }
-
-    private static String trimText(String s, int max) {
-        s = s.replaceAll("\\s+", " ").trim();
-        return s.length() > max ? s.substring(0, max) + "…" : s;
     }
 
     private static long parseIsoTime(String s) {

@@ -1,6 +1,6 @@
 {
-  "versionCode": 7,
-  "versionName": "1.2.3",
+  "versionCode": 8,
+  "versionName": "1.2.4",
   "apkUrl": "https://github.com/ahong717/Eink-weather/raw/main/EinkWeather.apk",
-  "notes": "v1.2.3：首頁的來源名稱無法說明個別數字來自哪裡。設定內長按版本號三秒可查看欄位來源、資料地點、有效時段、取得時間和估算狀態，首頁排版不變。"
+  "notes": "v1.2.4：天氣警報改用中央氣象署經民生示警平台發布的資料，依首頁地點篩選。使用 App 時每 10 分鐘查詢，回到 App 若已到期就補查；工程頁可查看警報來源、時間與查詢結果。"
 }

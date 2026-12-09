@@ -4,7 +4,7 @@
 
 ## 📥 直接下載安裝 APK
 
-- **最新發行版（v1.2.3 / build 7）**：[下載 EinkWeather.apk](https://github.com/ahong717/Eink-weather/raw/main/EinkWeather.apk)（備用路徑：[release/EinkWeather.apk](https://github.com/ahong717/Eink-weather/raw/main/release/EinkWeather.apk)）
+- **最新發行版（v1.2.4 / build 8）**：[下載 EinkWeather.apk](https://github.com/ahong717/Eink-weather/raw/main/EinkWeather.apk)（備用路徑：[release/EinkWeather.apk](https://github.com/ahong717/Eink-weather/raw/main/release/EinkWeather.apk)）
 - [版本變更紀錄](CHANGELOG.md)
 - 系統需求：Android 8.0（API 26）以上
 
@@ -20,11 +20,12 @@
 - **三種氣象資料來源 + 統一原生快取**：
   - **Open-Meteo**（免 Key・預設，支援全球城市搜尋）。
   - **MET Norway**（`Locationforecast 2.0`，免 Key，顯示預估雨量 `mm`）。
-  - **中央氣象署 CWA OpenData**（選用個人 Key，支援從 `cwa_api_key.txt` 匯入，含縣市／鄉鎮預報及 **NCDR / CWA 颱風與天氣警特報橫幅**）。
+  - **中央氣象署 CWA OpenData**（選用個人 Key，支援從 `cwa_api_key.txt` 匯入，提供縣市／鄉鎮預報）。
+  - **台灣天氣警報**：獨立查詢中央氣象署經民生示警公開平台發布的警報，按首頁所選的地點篩選。亮屏使用 App 時每 10 分鐘查詢，回到 App 若已到期就補查。
   - **欄位來源**：主畫面的溫度、濕度、露點、體感與風使用所選來源的預報資料。目前沒有讀取實體觀測站的流程。三個來源的 AQI 和 UV 優先查詢 Open-Meteo Air Quality；Open-Meteo 本身的 UV 缺值時可改用其每日預報 UV。
   - **CWA 模式的頁面分工**：例如新北市三重區，溫度等現況欄位和逐時預報主要來自鄉鎮資料集 `F-D0047-069`，未來每日預報來自 `F-D0047-071`，首頁天氣描述取縣市 36 小時預報 `F-C0032-001`。最高降雨機率另依鄉鎮資料的起訖時間計算。「今日雨量」在此模式是 Open-Meteo 的每日預報雨量。
   - **來源名稱與時間**：首頁的來源縮寫指選用的主要預報服務，其他欄位仍可來自不同服務。首頁更新時間記錄 App 抓取並存入快取的時間。
-  - **工程頁**：在「設定 → 軟體更新與專案」長按版本號 3 秒，查看首頁目前使用的快取資料、欄位來源、資料時段與取得時間。舊快取缺少來源紀錄時，需等下一次天氣更新。工程頁本身不會上網或更動設定。
+  - **工程頁**：在「設定 → 軟體更新與專案」長按版本號 3 秒，查看首頁目前使用的快取資料、欄位來源、資料時段與取得時間，以及警報來源和查詢結果。舊天氣快取缺少來源紀錄時，需等下一次天氣更新。
   - **更新與快取**：有有效快取時，手動更新也受 45 分鐘冷卻限制。設定自動更新後，解鎖或回到前景的重抓門檻是「45 分鐘」與「設定間隔的一半」取較大值；預設 1.5 小時對應 45 分鐘。切換曾查過的地點會先顯示該地點的快取。
 - **鄉鎮地點資料與免 GMS 自動定位**：
   - 地點表含 22 縣市的 371 筆地點資料，包括釣魚臺、東沙群島及南沙群島，提供郵遞區號與經緯度。

@@ -3,6 +3,7 @@ package com.eink.weather;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.KeyguardManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -14,6 +15,7 @@ import android.net.Network;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -42,6 +44,7 @@ public class MainActivity extends Activity {
 
     private FrameLayout rootLayout;
     private boolean dashboardNavigationVisible = true;
+    private volatile boolean resumed;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -186,11 +189,25 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
         if (webView != null) {
             webView.post(() -> webView.evaluateJavascript(
                 "window.__onAppResume && window.__onAppResume()", null
             ));
         }
+    }
+
+    @Override
+    protected void onPause() {
+        resumed = false;
+        super.onPause();
+    }
+
+    private boolean canCheckAlerts() {
+        PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
+        KeyguardManager keyguard = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+        return resumed && power != null && power.isInteractive()
+            && (keyguard == null || !keyguard.isKeyguardLocked());
     }
 
     @Override
@@ -294,6 +311,25 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String getWeatherAlertsJson() {
+            JSONObject config = WeatherRepository.getConfig(MainActivity.this);
+            return WeatherAlerts.forCity(MainActivity.this, WeatherRepository.getActiveCity(config)).toString();
+        }
+
+        @JavascriptInterface
+        public void refreshWeatherAlerts() {
+            if (!canCheckAlerts() || !WeatherAlerts.beginRefresh()) return;
+            executor.execute(() -> {
+                WeatherAlerts.refresh(MainActivity.this::canCheckAlerts);
+                if (resumed && webView != null) {
+                    webView.post(() -> webView.evaluateJavascript(
+                        "window.__onWeatherAlertsChanged && window.__onWeatherAlertsChanged()", null
+                    ));
+                }
+            });
+        }
+
+        @JavascriptInterface
         public int getCacheCount() {
             return WeatherRepository.getAllCache(MainActivity.this).length();
         }
@@ -315,8 +351,21 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void fetchWeatherAsync() {
+            JSONObject requestedConfig = WeatherRepository.getConfig(MainActivity.this);
+            String requestedKey = WeatherRepository.getActiveCacheKey(requestedConfig);
             executor.execute(() -> {
-                WeatherRepository.FetchResult res = WeatherRepository.fetchAndCache(MainActivity.this);
+                WeatherRepository.FetchResult res = WeatherRepository.fetchAndCache(MainActivity.this, requestedConfig);
+                if (!requestedKey.equals(WeatherRepository.getActiveCacheKey(
+                        WeatherRepository.getConfig(MainActivity.this)))) return;
+                if (webView != null) {
+                    final String dataJson = res.data != null ? res.data.toString() : "null";
+                    final String qErr = JSONObject.quote(res.error != null ? res.error : "");
+                    final String qKey = JSONObject.quote(requestedKey);
+                    webView.post(() -> webView.evaluateJavascript(
+                        "window.__onWeatherFetched && window.__onWeatherFetched(" +
+                        res.ok + "," + dataJson + "," + qErr + "," + qKey + ")", null
+                    ));
+                }
                 WeatherWidgetProvider.updateAllWidgets(MainActivity.this);
                 if (res.ok && res.data != null) {
                     JSONObject cfg = WeatherRepository.getConfig(MainActivity.this);
@@ -325,13 +374,6 @@ public class MainActivity extends Activity {
                             LockscreenRenderer.renderAndSetLockscreen(MainActivity.this, res.data, true);
                         } catch (Exception ignored) {}
                     }
-                }
-                if (webView != null) {
-                    final String dataJson = res.data != null ? res.data.toString() : "null";
-                    final String qErr = JSONObject.quote(res.error != null ? res.error : "");
-                    webView.post(() -> webView.evaluateJavascript(
-                        "window.__onWeatherFetched && window.__onWeatherFetched(" + res.ok + "," + dataJson + "," + qErr + ")", null
-                    ));
                 }
             });
         }

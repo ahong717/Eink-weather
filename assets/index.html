@@ -1526,7 +1526,8 @@
     }
   }
 
-  window.__onWeatherFetched = function(ok, data, err) {
+  window.__onWeatherFetched = function(ok, data, err, requestedKey) {
+    if (requestedKey !== (config.source || 'openmeteo') + ':' + getActiveCity().id) return;
     if (ok && data) {
       weatherData = data;
       showStatus('');
@@ -1574,6 +1575,33 @@
   }
 
   let alertIdx = 0;
+  let weatherAlerts = null;
+
+  function activeAlerts() {
+    return weatherAlerts?.cityId === getActiveCity().id ? weatherAlerts.items || [] : [];
+  }
+
+  window.__onWeatherAlertsChanged = function() {
+    const previous = JSON.stringify(activeAlerts());
+    const bridge = window.AndroidBridge;
+    if (!bridge?.getWeatherAlertsJson) return;
+    weatherAlerts = JSON.parse(bridge.getWeatherAlertsJson());
+    if (JSON.stringify(activeAlerts()) !== previous) {
+      document.getElementById('modal-alert-detail').classList.remove('open');
+      renderWeather(weatherData, renderedForecastOffline);
+    }
+    const diagnostics = document.getElementById('diag-alert-status');
+    if (diagnostics) renderAlertDiagnostics(diagnostics);
+  };
+
+  function checkWeatherAlerts() {
+    if (document.hidden) return;
+    window.__onWeatherAlertsChanged();
+    if (weatherAlerts?.status !== 'unsupported') window.AndroidBridge?.refreshWeatherAlerts?.();
+  }
+
+  setInterval(checkWeatherAlerts, 15_000);
+  document.addEventListener('visibilitychange', checkWeatherAlerts);
 
   function cleanAlertText(str) {
     return String(str || '')
@@ -1590,7 +1618,7 @@
   }
 
   function openAlertDetailModal(idx) {
-    const alerts = (weatherData && weatherData.alerts) || [];
+    const alerts = activeAlerts();
     if (!alerts.length) return;
     if (idx !== undefined) alertIdx = idx;
     if (alertIdx < 0) alertIdx = alerts.length - 1;
@@ -1621,11 +1649,13 @@
   function switchCityAndLoad() {
     localStorage.removeItem('dismissed_alert_sig');
     alertIdx = 0;
+    document.getElementById('modal-alert-detail').classList.remove('open');
     const cached = loadNativeCachedWeather();
+    weatherData = cached;
+    checkWeatherAlerts();
+    renderWeather(weatherData, false);
     if (cached) {
-      weatherData = cached;
       showStatus('');
-      renderWeather(weatherData, false);
       return;
     }
     requestRefresh(false);
@@ -1633,11 +1663,13 @@
 
   // Lifecycle hooks from MainActivity
   window.__onAppUnlock = function() {
+    checkWeatherAlerts();
     if (window.AndroidBridge && window.AndroidBridge.isCacheStale && window.AndroidBridge.isCacheStale(true)) {
       requestRefresh(true);
     }
   };
   window.__onAppResume = function() {
+    checkWeatherAlerts();
     updateForecastClock();
     if (document.getElementById('modal-settings').classList.contains('open')) {
       renderSettingsUI();
@@ -1720,8 +1752,10 @@
 
   function renderWeather(data, isOffline) {
     applyI18nToDom();
-    if (!data) return;
     const city = getActiveCity();
+    if (data?.city?.id !== city.id) data = null;
+    const hasWeather = Boolean(data);
+    data = data || {};
     const c = data.current || {};
     const popUnit = data.popUnit || '%';
     const now = Date.now();
@@ -1744,13 +1778,13 @@
     const hh = String(dt.getHours()).padStart(2, '0');
     const mm = String(dt.getMinutes()).padStart(2, '0');
     const source = data.sourceName || data.attribution || 'Open-Meteo';
-    document.getElementById('ui-source-label').textContent = /^CWA(?:\s|$)/i.test(source) ? 'CWA' : trWeather(source);
-    document.getElementById('ui-updated-at').textContent = `• ${hh}:${mm} ${t('updated_suffix')}${isOffline ? t('offline_tag') : ''}`;
+    document.getElementById('ui-source-label').textContent = hasWeather ? (/^CWA(?:\s|$)/i.test(source) ? 'CWA' : trWeather(source)) : '';
+    document.getElementById('ui-updated-at').textContent = hasWeather ? `• ${hh}:${mm} ${t('updated_suffix')}${isOffline ? t('offline_tag') : ''}` : '';
 
     const container = document.getElementById('sections-container');
     container.innerHTML = '';
 
-    const alertsAll = data.alerts || [];
+    const alertsAll = activeAlerts();
     const curSig = getAlertBatchSig(alertsAll, city.id);
     const dismissedSig = localStorage.getItem('dismissed_alert_sig') || '';
     const isDismissed = alertsAll.length > 0 && dismissedSig === curSig;
@@ -2299,14 +2333,41 @@
     document.getElementById('app-ver-sub').focus({ preventScroll: true });
   }
 
+  function renderAlertDiagnostics(row) {
+    const en = getEffectiveLang() === 'en';
+    const label = (zh, english) => en ? english : zh;
+    const alerts = weatherAlerts?.cityId === getActiveCity().id ? weatherAlerts : {};
+    const count = activeAlerts().length;
+    const statuses = {
+      ok: count ? label(`${count} 則生效中`, `${count} active`) : label('目前無生效警報', 'No active warnings'),
+      failed: label('查詢失敗', 'Query failed'),
+      partial: label('部分資料無法確認', 'Some warnings could not be verified'),
+      unsupported: label('來源未提供此地點的警報', 'Source does not cover this location')
+    };
+    const localTime = time => time ? new Date(time).toLocaleString() : '—';
+    const heading = document.createElement('h3');
+    heading.textContent = label('天氣警報', 'Weather warnings') + ' · ' + (statuses[alerts.status] || label('尚未查詢', 'Not checked yet'));
+    const source = document.createElement('p');
+    source.textContent = (alerts.source || 'CWA／NCDR') + ' · ' + getActiveCity().name;
+    const time = document.createElement('p');
+    time.textContent = label('查詢', 'Checked') + ' · ' + localTime(alerts.checkedAt) +
+      '　' + label('取得資料', 'Received') + ' · ' + localTime(alerts.receivedAt);
+    row.replaceChildren(heading, source, time);
+  }
+
   function openDiagnostics() {
     const en = getEffectiveLang() === 'en';
     const label = (zh, english) => en ? english : zh;
     const rowList = document.getElementById('diag-data');
     const context = document.getElementById('diag-context');
     const modal = document.getElementById('modal-diagnostics');
-    const data = weatherData;
+    const data = weatherData?.city?.id === getActiveCity().id ? weatherData : null;
     rowList.textContent = '';
+    const alertStatus = document.createElement('section');
+    alertStatus.id = 'diag-alert-status';
+    alertStatus.className = 'diag-row';
+    rowList.appendChild(alertStatus);
+    renderAlertDiagnostics(alertStatus);
     if (!data) {
       context.textContent = label('此地點目前沒有天氣快取。', 'There is no cached weather for this location.');
     } else {
@@ -2883,6 +2944,7 @@
   // Startup
   applyTheme();
   applyI18nToDom();
+  checkWeatherAlerts();
   if (weatherData) {
     renderWeather(weatherData, false);
   }

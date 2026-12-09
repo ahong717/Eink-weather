@@ -89,7 +89,7 @@ public class LockscreenRenderer {
         y += Math.round(40 * sx);
 
         // Alerts if present
-        JSONArray alerts = data.optJSONArray("alerts");
+        JSONArray alerts = city == null ? null : WeatherAlerts.forCity(ctx, city).optJSONArray("items");
         if (alerts != null && alerts.length() > 0) {
             RectF ab = new RectF(padX, y, w - padX, y + Math.round(68 * sx));
             p.setStyle(Paint.Style.FILL);
