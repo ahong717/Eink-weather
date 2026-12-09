@@ -401,7 +401,9 @@ public class WeatherRepository {
             String url = String.format(Locale.US,
                 "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=%.4f&longitude=%.4f&current=us_aqi,uv_index&timezone=auto",
                 lat, lon);
-            return new JSONObject(httpGet(url, UA_DEFAULT)).optJSONObject("current");
+            JSONObject current = new JSONObject(httpGet(url, UA_DEFAULT)).optJSONObject("current");
+            if (current != null) current.put("_receivedAt", System.currentTimeMillis());
+            return current;
         } catch (Exception e) {
             return null;
         }
@@ -578,6 +580,7 @@ public class WeatherRepository {
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,precipitation_sum,sunrise,sunset" +
             "&wind_speed_unit=ms&timezone=auto&past_hours=6&forecast_days=7", lat, lon);
         JSONObject wx = new JSONObject(httpGet(url, UA_DEFAULT));
+        long receivedAt = System.currentTimeMillis();
         JSONObject aqiCur = fetchAirQuality(lat, lon);
         JSONArray alerts = fetchAllAlerts(cfg, city);
 
@@ -687,6 +690,21 @@ public class WeatherRepository {
         out.put("rainPeriods", rainPeriods);
         out.put("daily", daily);
         out.put("alerts", alerts);
+        JSONObject trace = new JSONObject();
+        putTrace(trace, sourceTrace("Open-Meteo", "Forecast / current", "預報",
+                receivedAt, cur.optString("time"), ""), "temp", "feels", "cond", "humidity", "dewPoint", "windDir", "windSpeed");
+        putTrace(trace, sourceTrace("Open-Meteo", "Forecast / daily", "每日預報",
+                receivedAt, "", ""), "daily", "highLow");
+        putTrace(trace, sourceTrace("Open-Meteo", "Forecast / daily", "每日預報",
+                receivedAt, dTimes.optString(0, ""), ""), "rainToday", "sunrise", "sunset");
+        putTrace(trace, sourceTrace("Open-Meteo", "Forecast / hourly", "分時預報",
+                receivedAt, "", ""), "hourly", "rain");
+        addAirTrace(trace, aqiCur);
+        if (aqiCur == null || aqiCur.isNull("uv_index")) {
+            putTrace(trace, sourceTrace("Open-Meteo", "Forecast / daily UV max", "每日預報",
+                    receivedAt, dTimes.optString(0, ""), ""), "uv");
+        }
+        out.put("provenance", trace);
         return out;
     }
 
@@ -695,6 +713,7 @@ public class WeatherRepository {
         double lon = city.optDouble("lon", 121.5654);
         String url = String.format(Locale.US, "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=%.4f&lon=%.4f", lat, lon);
         JSONObject root = new JSONObject(httpGet(url, UA_DEFAULT));
+        long receivedAt = System.currentTimeMillis();
         JSONObject aqiCur = fetchAirQuality(lat, lon);
         JSONArray alerts = fetchAllAlerts(cfg, city);
 
@@ -830,6 +849,17 @@ public class WeatherRepository {
         out.put("futureHourly", futureHourly);
         out.put("daily", daily);
         out.put("alerts", alerts);
+        JSONObject trace = new JSONObject();
+        putTrace(trace, sourceTrace("MET Norway", "Locationforecast 2.0 / instant", "預報",
+                receivedAt, curEntry.optString("time"), ""), "temp", "humidity", "dewPoint", "windDir", "windSpeed");
+        putTrace(trace, sourceTrace("MET Norway", "Locationforecast 2.0 / next hours", "預報",
+                receivedAt, curEntry.optString("time"), ""), "cond");
+        putTrace(trace, sourceTrace("MET Norway", "Locationforecast 2.0 / timeseries", "從分時預報整理",
+                receivedAt, "", ""), "daily", "highLow", "hourly", "rainToday");
+        if ("—".equals(todayRainStr)) addExtraRainTrace(trace, omExtras);
+        putTrace(trace, sourceTrace("App", "太陽時刻計算", "依座標估算", 0, "", ""), "sunrise", "sunset");
+        addAirTrace(trace, aqiCur);
+        out.put("provenance", trace);
         return out;
     }
 
@@ -874,12 +904,20 @@ public class WeatherRepository {
         String encFdLoc = URLEncoder.encode(fdLoc, "UTF-8");
 
         String raw36 = httpGet("https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-C0032-001?Authorization=" + encKey + "&locationName=" + encCounty, UA_DEFAULT);
+        long received36 = System.currentTimeMillis();
         JSONObject d36 = new JSONObject(raw36);
         if ("false".equals(d36.optString("success"))) throw new Exception("CWA API Key 驗證失敗");
 
         String raw3d = null, raw7d = null;
-        try { raw3d = httpGet("https://opendata.cwa.gov.tw/api/v1/rest/datastore/" + ds3 + "?Authorization=" + encKey + "&LocationName=" + encFdLoc, UA_DEFAULT); } catch (Exception ignored) {}
-        try { raw7d = httpGet("https://opendata.cwa.gov.tw/api/v1/rest/datastore/" + ds7 + "?Authorization=" + encKey + "&LocationName=" + encFdLoc, UA_DEFAULT); } catch (Exception ignored) {}
+        long received3 = 0, received7 = 0;
+        try {
+            raw3d = httpGet("https://opendata.cwa.gov.tw/api/v1/rest/datastore/" + ds3 + "?Authorization=" + encKey + "&LocationName=" + encFdLoc, UA_DEFAULT);
+            received3 = System.currentTimeMillis();
+        } catch (Exception ignored) {}
+        try {
+            raw7d = httpGet("https://opendata.cwa.gov.tw/api/v1/rest/datastore/" + ds7 + "?Authorization=" + encKey + "&LocationName=" + encFdLoc, UA_DEFAULT);
+            received7 = System.currentTimeMillis();
+        } catch (Exception ignored) {}
 
         JSONObject aqiCur = fetchAirQuality(city.optDouble("lat", 25.033), city.optDouble("lon", 121.5654));
         JSONArray alerts = fetchAllAlerts(cfg, city);
@@ -890,7 +928,8 @@ public class WeatherRepository {
         String min36 = getCwa36Elem(loc36, "MinT", "20");
         String max36 = getCwa36Elem(loc36, "MaxT", "25");
 
-        JSONArray elems3d = extractFDElements(raw3d);
+        JSONObject loc3 = extractFDLocation(raw3d);
+        JSONArray elems3d = fdElements(loc3);
         JSONObject elT = findFDElement(elems3d, "溫度", "T");
         JSONObject elAT = findFDElement(elems3d, "體感溫度", "AT");
         JSONObject elRH = findFDElement(elems3d, "相對濕度", "RH");
@@ -901,6 +940,7 @@ public class WeatherRepository {
         JSONObject elWx = findFDElement(elems3d, "天氣現象", "Wx");
 
         String curTemp = firstFDVal(elT, "Temperature", "value");
+        boolean estimatedTemp = curTemp.isEmpty();
         if (curTemp.isEmpty()) curTemp = String.valueOf(Math.round((parseDoubleOr(min36, 20) + parseDoubleOr(max36, 25)) / 2.0));
         String curFeels = firstFDVal(elAT, "ApparentTemperature", "value");
         String curRH = firstFDVal(elRH, "RelativeHumidity", "value");
@@ -937,7 +977,8 @@ public class WeatherRepository {
             }
         }
 
-        JSONArray elems7d = extractFDElements(raw7d);
+        JSONObject loc7 = extractFDLocation(raw7d);
+        JSONArray elems7d = fdElements(loc7);
         JSONObject elMax7 = findFDElement(elems7d, "最高溫度", "MaxT");
         JSONObject elMin7 = findFDElement(elems7d, "最低溫度", "MinT");
         JSONObject elPoP7 = findFDElement(elems7d, "降雨機率", "PoP");
@@ -1024,6 +1065,40 @@ public class WeatherRepository {
         out.put("rainPeriods", cwaRainPeriods(elPoP));
         out.put("daily", daily);
         out.put("alerts", alerts);
+        JSONObject trace = new JSONObject();
+        String returned3 = loc3 == null ? "" : optAny(loc3, "LocationName", "locationName");
+        String returned7 = loc7 == null ? "" : optAny(loc7, "LocationName", "locationName");
+        String returned36 = optAny(loc36, "locationName", "LocationName");
+        putTrace(trace, cwaFieldTrace(ds3, elT, received3, returned3), "temp");
+        putTrace(trace, cwaFieldTrace(ds3, elAT, received3, returned3), "feels");
+        putTrace(trace, cwaFieldTrace(ds3, elRH, received3, returned3), "humidity");
+        putTrace(trace, cwaFieldTrace(ds3, elTd, received3, returned3), "dewPoint");
+        putTrace(trace, cwaFieldTrace(ds3, elWD, received3, returned3), "windDir");
+        putTrace(trace, cwaFieldTrace(ds3, elWS, received3, returned3), "windSpeed");
+        if (estimatedTemp) {
+            boolean usesDefaults = !Double.isFinite(parseDoubleOr(getCwa36Elem(loc36, "MinT", ""), Double.NaN))
+                    || !Double.isFinite(parseDoubleOr(getCwa36Elem(loc36, "MaxT", ""), Double.NaN));
+            String lowTime = weatherRecordTime(firstCwa36Period(loc36, "MinT"));
+            String highTime = weatherRecordTime(firstCwa36Period(loc36, "MaxT"));
+            putTrace(trace, sourceTrace("App", "F-C0032-001 / 縣市高低溫平均",
+                    usesDefaults ? "估算，含程式預設值" : "估算，非目前溫度", received36,
+                    !usesDefaults && lowTime.equals(highTime) ? lowTime : "", returned36), "temp");
+        }
+        JSONObject conditionTrace = sourceTrace("CWA", "F-C0032-001", "縣市預報", received36,
+                weatherRecordTime(firstCwa36Period(loc36, "Wx")), returned36);
+        if (firstCwa36Period(loc36, "Wx") == null
+                || getCwa36Elem(loc36, "Wx", "").trim().isEmpty()) {
+            conditionTrace.put("kind", "缺值時使用程式預設描述");
+        }
+        putTrace(trace, conditionTrace, "cond");
+        putTrace(trace, sourceTrace("CWA", ds3, "分時預報；逐時降雨缺值可取縣市 36 小時預報", received3, "", returned3), "hourly");
+        putTrace(trace, sourceTrace("CWA", ds3, "分段降雨預報", received3, "", returned3), "rain");
+        putTrace(trace, sourceTrace("CWA", ds7, "每日預報；高低溫缺值仍可能使用備援或預設值",
+                received7, "", returned7), "daily", "highLow");
+        addAirTrace(trace, aqiCur);
+        addExtraRainTrace(trace, omExtras);
+        putTrace(trace, sourceTrace("App", "太陽時刻計算", "依座標估算", 0, "", ""), "sunrise", "sunset");
+        out.put("provenance", trace);
         return out;
     }
 
@@ -1111,20 +1186,77 @@ public class WeatherRepository {
         return def;
     }
 
-    private static JSONArray extractFDElements(String raw) {
-        if (raw == null || raw.isEmpty()) return new JSONArray();
+    private static JSONObject extractFDLocation(String raw) {
+        if (raw == null || raw.isEmpty()) return null;
         try {
             JSONObject recs = new JSONObject(raw).optJSONObject("records");
-            if (recs == null) return new JSONArray();
+            if (recs == null) return null;
             JSONArray locs = recs.optJSONArray("Locations") != null ? recs.optJSONArray("Locations") : recs.optJSONArray("locations");
-            if (locs == null || locs.length() == 0) return new JSONArray();
+            if (locs == null || locs.length() == 0) return null;
             JSONObject g = locs.optJSONObject(0);
+            if (g == null) return null;
             JSONArray list = g.optJSONArray("Location") != null ? g.optJSONArray("Location") : g.optJSONArray("location");
-            if (list == null || list.length() == 0) return new JSONArray();
-            JSONObject loc = list.optJSONObject(0);
-            JSONArray we = loc.optJSONArray("WeatherElement") != null ? loc.optJSONArray("WeatherElement") : loc.optJSONArray("weatherElement");
-            return we != null ? we : new JSONArray();
-        } catch (Exception e) { return new JSONArray(); }
+            return list == null ? null : list.optJSONObject(0);
+        } catch (Exception e) { return null; }
+    }
+
+    private static JSONArray fdElements(JSONObject location) {
+        if (location == null) return new JSONArray();
+        JSONArray elements = location.optJSONArray("WeatherElement");
+        if (elements == null) elements = location.optJSONArray("weatherElement");
+        return elements != null ? elements : new JSONArray();
+    }
+
+    private static JSONObject sourceTrace(String provider, String dataset, String kind, long receivedAt,
+                                          String validTime, String returnedLocation) throws Exception {
+        JSONObject trace = new JSONObject().put("provider", provider).put("dataset", dataset).put("kind", kind);
+        if (receivedAt > 0) trace.put("receivedAt", receivedAt);
+        if (!validTime.isEmpty()) trace.put("validTime", validTime);
+        if (!returnedLocation.isEmpty()) trace.put("returnedLocation", returnedLocation);
+        return trace;
+    }
+
+    private static void putTrace(JSONObject fields, JSONObject trace, String... keys) throws Exception {
+        for (String key : keys) fields.put(key, trace);
+    }
+
+    private static void addAirTrace(JSONObject fields, JSONObject air) throws Exception {
+        if (air == null) return;
+        putTrace(fields, sourceTrace("Open-Meteo", "Air Quality / current", "空品預報",
+                air.optLong("_receivedAt"), air.optString("time"), ""), "aqi", "uv");
+    }
+
+    private static void addExtraRainTrace(JSONObject fields, JSONObject extras) throws Exception {
+        putTrace(fields, sourceTrace("Open-Meteo", "Forecast / daily precipitation_sum", "預估總雨量",
+                extras.optLong("_receivedAt"), extras.optString("_rainDate"), ""), "rainToday");
+    }
+
+    private static JSONObject cwaFieldTrace(String dataset, JSONObject element, long receivedAt,
+                                            String returnedLocation) throws Exception {
+        JSONArray times = element == null ? null : element.optJSONArray("Time");
+        if (times == null && element != null) times = element.optJSONArray("time");
+        String field = element == null ? "" : optAny(element, "ElementName", "elementName");
+        return sourceTrace("CWA", field.isEmpty() ? dataset : dataset + " / " + field, "預報",
+                receivedAt, weatherRecordTime(times == null ? null : times.optJSONObject(0)), returnedLocation);
+    }
+
+    private static JSONObject firstCwa36Period(JSONObject location, String field) {
+        JSONArray elements = location == null ? null : location.optJSONArray("weatherElement");
+        if (elements == null) return null;
+        for (int i = 0; i < elements.length(); i++) {
+            JSONObject element = elements.optJSONObject(i);
+            if (element == null || !field.equals(element.optString("elementName"))) continue;
+            JSONArray times = element.optJSONArray("time");
+            return times == null ? null : times.optJSONObject(0);
+        }
+        return null;
+    }
+
+    private static String weatherRecordTime(JSONObject record) {
+        if (record == null) return "";
+        String start = optAny(record, "DataTime", "dataTime", "StartTime", "startTime");
+        String end = optAny(record, "EndTime", "endTime");
+        return start.isEmpty() || end.isEmpty() ? start : start + " → " + end;
     }
 
     private static JSONObject findFDElement(JSONArray elems, String zhKey, String enKey) {
@@ -1295,6 +1427,7 @@ public class WeatherRepository {
                 "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&current=surface_pressure,visibility&daily=precipitation_sum&timezone=auto&forecast_days=1",
                 lat, lon);
             JSONObject root = new JSONObject(httpGet(url, UA_DEFAULT));
+            res.put("_receivedAt", System.currentTimeMillis());
             JSONObject cur = root.optJSONObject("current");
             if (cur != null) {
                 if (!cur.isNull("surface_pressure")) {
@@ -1305,6 +1438,8 @@ public class WeatherRepository {
                 }
             }
             JSONObject daily = root.optJSONObject("daily");
+            JSONArray dates = daily == null ? null : daily.optJSONArray("time");
+            if (dates != null) res.put("_rainDate", dates.optString(0));
             JSONArray dRain = daily != null ? daily.optJSONArray("precipitation_sum") : null;
             if (dRain != null && dRain.length() > 0 && !dRain.isNull(0)) {
                 double amt = dRain.optDouble(0, 0);

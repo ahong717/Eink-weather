@@ -619,6 +619,30 @@
     font-size: .78rem;
     font-weight: 400;
   }
+  #app-ver-sub {
+    min-height: 1.55rem;
+    padding: .1rem .4rem;
+    border: 0;
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+    white-space: nowrap;
+  }
+  #modal-diagnostics {
+    --bg: #FFFFFF;
+    --fg: #000000;
+  }
+  .diag-context { margin-bottom: 10px; line-height: 1.5; }
+  .diag-row {
+    border-top: 1px solid var(--fg);
+    padding: 8px 0;
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+  }
+  .diag-row h3 { font-size: .9rem; margin-bottom: 3px; }
+  .diag-row p, .diag-row li { font-size: .78rem; }
+  .diag-row details { margin-top: 5px; }
+  .diag-row ul { list-style: none; padding-left: 0; margin-top: 4px; }
   .s-subsec {
     border-left: 1.5px solid var(--fg);
     padding-left: 10px;
@@ -1122,7 +1146,8 @@
     <div class="s-card">
       <div class="s-card-head">
         <div class="s-card-title" data-i18n="sec_update_title">軟體更新與專案</div>
-        <div class="s-card-sub" id="app-ver-sub">v1.2.0</div>
+        <button class="s-card-sub" id="app-ver-sub" type="button"
+          data-i18n-aria="diag_entry_hint">—</button>
       </div>
       <div class="s-subsec">
         <div class="s-row-card" style="margin-bottom:8px;">
@@ -1171,6 +1196,18 @@
   </div>
 </div>
 
+<!-- Read-only cached weather diagnostics -->
+<div id="modal-diagnostics" class="modal" role="dialog" aria-labelledby="diag-title">
+  <div class="modal-inner">
+    <div class="modal-head">
+      <div class="modal-title" id="diag-title" data-i18n="diag_title">工程頁 · 資料來源</div>
+      <button id="btn-close-diagnostics" type="button" class="pill-btn" data-i18n="btn_close">關閉</button>
+    </div>
+    <div class="diag-context" id="diag-context"></div>
+    <div id="diag-data"></div>
+  </div>
+</div>
+
 <!-- Pure B&W Alert Detail Modal -->
 <div id="modal-alert-detail" class="notice-overlay">
   <div class="notice-box" style="max-width:440px;">
@@ -1214,6 +1251,7 @@
     zh: {
       app_title: 'E-Ink 天氣', ok: '確定', cancel: '取消',
       btn_refresh: '更新', btn_settings: '⚙設定',
+      diag_title: '工程頁 · 資料來源', diag_entry_hint: '長按版本號三秒，查看資料來源',
       hero_high: '高', hero_low: '低',
       loading: '載入中...', feels_lbl: '體感', rain_lbl: '降雨',
       btn_close: '關閉',
@@ -1268,6 +1306,7 @@
     en: {
       app_title: 'E-Ink Weather', ok: 'OK', cancel: 'Cancel',
       btn_refresh: 'Refresh', btn_settings: '⚙Settings',
+      diag_title: 'Diagnostics · Data sources', diag_entry_hint: 'Hold version for three seconds to view data sources',
       hero_high: 'H', hero_low: 'L',
       loading: 'Loading...', feels_lbl: 'Feels', rain_lbl: 'Rain',
       btn_close: 'Close',
@@ -1364,6 +1403,9 @@
     });
     document.querySelectorAll('[data-i18n-ph]').forEach(el => {
       el.placeholder = t(el.dataset.i18nPh);
+    });
+    document.querySelectorAll('[data-i18n-aria]').forEach(el => {
+      el.setAttribute('aria-label', el.textContent.trim() + ' · ' + t(el.dataset.i18nAria));
     });
   }
 
@@ -2227,6 +2269,7 @@
   }
 
   function closeAllModals() {
+    document.getElementById('modal-diagnostics').classList.remove('open');
     document.getElementById('modal-settings').classList.remove('open');
     document.getElementById('modal-alert-detail').classList.remove('open');
   }
@@ -2240,12 +2283,118 @@
       document.getElementById('modal-alert-detail').classList.remove('open');
       return true;
     }
+    if (document.getElementById('modal-diagnostics').classList.contains('open')) {
+      closeDiagnostics();
+      return true;
+    }
     if (document.getElementById('modal-settings').classList.contains('open')) {
       closeAllModals();
       return true;
     }
     return false;
   };
+
+  function closeDiagnostics() {
+    document.getElementById('modal-diagnostics').classList.remove('open');
+    document.getElementById('app-ver-sub').focus({ preventScroll: true });
+  }
+
+  function openDiagnostics() {
+    const en = getEffectiveLang() === 'en';
+    const label = (zh, english) => en ? english : zh;
+    const rowList = document.getElementById('diag-data');
+    const context = document.getElementById('diag-context');
+    const modal = document.getElementById('modal-diagnostics');
+    const data = weatherData;
+    rowList.textContent = '';
+    if (!data) {
+      context.textContent = label('此地點目前沒有天氣快取。', 'There is no cached weather for this location.');
+    } else {
+      const now = Date.now();
+      const formatter = forecastDateFormatter(data.forecastZone);
+      const todayKey = forecastDateKey(formatter, now);
+      const today = (data.daily || []).find(day => day && day.date === todayKey) || {};
+      const current = data.current || {};
+      const trace = data.provenance || {};
+      const requested = getActiveCity().name;
+      const fromCache = data.city?.name;
+      const unit = data.popUnit || '%';
+      const rain = unit === '%' ? remainingRainMax(data.rainPeriods, now, todayKey, formatter) : null;
+      const localTime = time => Number(time) > 0 ? new Date(Number(time)).toLocaleString() : '—';
+      const value = (v, suffix = '') => v == null || v === '' || v === '—' ? '—' : String(v) + suffix;
+      context.textContent = [
+        label('首頁所選', 'Selected') + ' · ' + requested,
+        label('資料地點', 'Cached location') + ' · ' + (fromCache || '—'),
+        label('快取寫入', 'Cache saved') + ' · ' + localTime(data.updatedAt)
+      ].join('\n') + (renderedForecastOffline ? '\n' + label('首頁正在顯示離線快取', 'Dashboard is showing offline cache') : '');
+      context.style.whiteSpace = 'pre-line';
+
+      function addRow(key, title, currentValue, details, timeOverride) {
+        const row = document.createElement('section');
+        row.className = 'diag-row';
+        const heading = document.createElement('h3');
+        heading.textContent = title + ' · ' + currentValue;
+        row.appendChild(heading);
+        const source = trace[key];
+        const info = document.createElement('p');
+        if (source) {
+          const descriptor = [source.provider, source.dataset, source.kind, source.returnedLocation].filter(Boolean);
+          info.textContent = descriptor.join(' · ');
+          row.appendChild(info);
+          const validity = document.createElement('p');
+          validity.textContent = label('資料時段', 'Valid time') + ' · ' + (timeOverride || source.validTime || '—') +
+            '　' + label('取得時間', 'Received') + ' · ' + localTime(source.receivedAt);
+          row.appendChild(validity);
+        } else {
+          info.textContent = data.provenance
+            ? label('本次未記錄來源', 'Source unavailable for this field')
+            : label('舊快取未記錄欄位來源，等下次更新', 'Legacy cache has no per-field source. Refresh to populate it.');
+          row.appendChild(info);
+        }
+        if (details?.length) {
+          const expandable = document.createElement('details');
+          const summary = document.createElement('summary');
+          summary.textContent = label('展開資料', 'Show entries');
+          const list = document.createElement('ul');
+          details.forEach(text => {
+            const item = document.createElement('li');
+            item.textContent = text;
+            list.appendChild(item);
+          });
+          expandable.append(summary, list);
+          row.appendChild(expandable);
+        }
+        rowList.appendChild(row);
+      }
+
+      addRow('temp', label('目前溫度', 'Temperature'), value(current.temp, '°'));
+      addRow('cond', label('天氣', 'Conditions'), current.cond ? trWeather(current.cond) : '—');
+      addRow('highLow', label('今日高／低', 'Today high / low'), value(today.max, '°') + ' / ' + value(today.min, '°'),
+        null, today.date);
+      addRow('feels', label('體感', 'Feels like'), value(current.feels, '°'));
+      addRow('rain', label('今晚最高降雨機率', 'Peak rain chance by midnight'), value(rain === null ? null : Math.round(rain), '%'),
+        null, label('現在至當地 24:00', 'Now to local midnight'));
+      addRow('humidity', t('m_humidity'), value(current.humidity, '%'));
+      addRow('dewPoint', label('露點', 'Dew point'), value(current.dewPoint, '°'));
+      addRow('windDir', label('風向', 'Wind direction'), value(current.windDir));
+      addRow('windSpeed', label('風速', 'Wind speed'), value(current.windSpeed, ' m/s'));
+      addRow('aqi', 'AQI', value(current.aqi));
+      addRow('uv', 'UV', value(current.uv));
+      addRow('rainToday', label('今日雨量', 'Today precipitation'), value(current.rainToday, ' mm'));
+      addRow('sunrise', t('m_sunrise'), value(current.sunrise));
+      addRow('sunset', t('m_sunset'), value(current.sunset));
+      const hourly = (data.futureHourly || []).filter(Boolean).map(hour =>
+        [hour.time, value(hour.temp, '°'), formatPopDisplay(hour.pop, hour.icon, unit)].join(' · '));
+      const daily = (data.daily || []).filter(day => day && day.date > todayKey).map(day =>
+        [day.date, value(day.max, '°') + ' / ' + value(day.min, '°'), formatPopDisplay(day.pop, day.icon, unit)].join(' · '));
+      addRow('hourly', label('逐時預報', 'Hourly forecast'), String(hourly.length), hourly);
+      addRow('daily', label('未來每日預報', 'Daily forecast'), String(daily.length), daily);
+    }
+    applyI18nToDom();
+    modal.scrollTop = 0;
+    modal.classList.add('open');
+    document.getElementById('btn-close-diagnostics').focus({ preventScroll: true });
+  }
 
   // Location Handler
   window.__onLocatedCity = function(ok, cityObj, noteOrErr) {
@@ -2442,12 +2591,48 @@
   document.getElementById('src-openmeteo').onclick = () => { config.source = 'openmeteo'; citySwitchedInSettings = false; saveNativeConfig(); renderSettingsUI(); };
   document.getElementById('src-metno').onclick = () => { config.source = 'metno'; citySwitchedInSettings = false; saveNativeConfig(); renderSettingsUI(); };
   document.getElementById('src-cwa').onclick = () => { config.source = 'cwa'; citySwitchedInSettings = false; saveNativeConfig(); renderSettingsUI(); };
+  const versionButton = document.getElementById('app-ver-sub');
   if (window.AndroidBridge && window.AndroidBridge.getAppVersion) {
-    const vEl = document.getElementById('app-ver-sub');
-    if (vEl) {
-      vEl.textContent = 'v' + window.AndroidBridge.getAppVersion();
-    }
+    versionButton.textContent = 'v' + window.AndroidBridge.getAppVersion();
   }
+  let versionHold = null;
+  let versionPressOrigin = null;
+  function cancelVersionHold() {
+    clearTimeout(versionHold);
+    versionHold = null;
+    versionPressOrigin = null;
+  }
+  function startVersionHold() {
+    cancelVersionHold();
+    versionHold = setTimeout(() => {
+      cancelVersionHold();
+      if (document.getElementById('modal-settings').classList.contains('open')) openDiagnostics();
+    }, 3000);
+  }
+  versionButton.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    event.preventDefault();
+    startVersionHold();
+    versionPressOrigin = [event.clientX, event.clientY];
+  });
+  versionButton.addEventListener('pointermove', event => {
+    if (versionPressOrigin && Math.hypot(event.clientX - versionPressOrigin[0],
+      event.clientY - versionPressOrigin[1]) > 12) cancelVersionHold();
+  });
+  ['pointerup', 'pointercancel', 'pointerleave', 'blur'].forEach(event =>
+    versionButton.addEventListener(event, cancelVersionHold));
+  versionButton.addEventListener('contextmenu', event => event.preventDefault());
+  versionButton.addEventListener('keydown', event => {
+    if ((event.key === 'Enter' || event.key === ' ') && !event.repeat) {
+      event.preventDefault();
+      startVersionHold();
+    }
+  });
+  versionButton.addEventListener('keyup', cancelVersionHold);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) cancelVersionHold();
+  });
+  document.getElementById('btn-close-diagnostics').onclick = closeDiagnostics;
   const btnUpd = document.getElementById('btn-check-update');
   if (btnUpd) {
     btnUpd.onclick = () => {
