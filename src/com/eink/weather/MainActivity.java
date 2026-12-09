@@ -454,8 +454,18 @@ public class MainActivity extends Activity {
                             "https://api.github.com/repos/ahong717/Eink-weather/tags", ua
                         );
                         org.json.JSONArray tags = new org.json.JSONArray(tagsStr);
-                        if (tags.length() > 0) {
-                            tag = tags.getJSONObject(0).optString("name", "");
+                        String bestTag = "";
+                        String bestVer = "";
+                        for (int i = 0; i < tags.length(); i++) {
+                            String tn = tags.getJSONObject(i).optString("name", "");
+                            String tv = (tn.startsWith("v") || tn.startsWith("V")) ? tn.substring(1) : tn;
+                            if (bestTag.isEmpty() || isNewerVersion(tv, bestVer)) {
+                                bestTag = tn;
+                                bestVer = tv;
+                            }
+                        }
+                        if (!bestTag.isEmpty()) {
+                            tag = bestTag;
                             apkUrl = "https://github.com/ahong717/Eink-weather/raw/main/EinkWeather.apk";
                             htmlUrl = "https://github.com/ahong717/Eink-weather/tags";
                         }

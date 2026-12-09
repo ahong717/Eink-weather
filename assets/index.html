@@ -2072,12 +2072,13 @@
       showNotice(`目前已是最新版本（v${res.currentVersion}）！`);
       return;
     }
+    const isEn = getEffectiveLang() === 'en';
     const btns = [];
     if (res.apkUrl) {
       btns.push({
-        label: `下載並安裝 ${res.tagName}`,
+        label: isEn ? `Download & Install ${res.tagName}` : `下載並安裝 ${res.tagName}`,
         onClick: () => {
-          if (desc) desc.textContent = '正在下載 APK...';
+          if (desc) desc.textContent = isEn ? 'Downloading APK...' : '正在下載 APK...';
           if (window.AndroidBridge && window.AndroidBridge.downloadAndInstallApkAsync) {
             window.AndroidBridge.downloadAndInstallApkAsync(res.apkUrl);
           }
@@ -2085,15 +2086,18 @@
       });
     }
     btns.push({
-      label: '前往 GitHub Releases',
+      label: isEn ? 'Open GitHub' : '前往 GitHub Releases',
       onClick: () => {
         if (window.AndroidBridge && window.AndroidBridge.openExternalUrl) {
           window.AndroidBridge.openExternalUrl(res.htmlUrl);
         }
       }
     });
-    btns.push({ label: '稍後再說' });
-    showChoiceModal(`發現新版本 ${res.tagName}`, `目前版本：v${res.currentVersion}\n最新版本：${res.tagName}\n\n${res.notes || '已於 GitHub 發布新版 APK。'}`, btns);
+    btns.push({ label: isEn ? 'Later' : '稍後再說' });
+    const msg = isEn
+      ? `New version ${res.tagName} available\nCurrent: v${res.currentVersion}\nLatest: ${res.tagName}\n\n${res.notes || 'New APK is available on GitHub.'}`
+      : `發現新版本 ${res.tagName}\n目前版本：v${res.currentVersion}\n最新版本：${res.tagName}\n\n${res.notes || '已於 GitHub 發布新版 APK。'}`;
+    showNotice(msg, btns);
   };
 
   window.__onApkDownloadResult = function(ok, msg) {
