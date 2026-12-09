@@ -412,28 +412,44 @@ public class MainActivity extends Activity {
                 org.json.JSONObject out = new org.json.JSONObject();
                 try {
                     String curVer = getAppVersion();
-                    String jsonStr = WeatherRepository.httpGet(
-                        "https://api.github.com/repos/ahong717/Eink-weather/releases/latest",
-                        "EinkWeather/" + curVer + " (Android)"
-                    );
-                    org.json.JSONObject rel = new org.json.JSONObject(jsonStr);
-                    String tag = rel.optString("tag_name", "");
-                    String latestVer = tag.startsWith("v") || tag.startsWith("V") ? tag.substring(1) : tag;
-                    String htmlUrl = rel.optString("html_url", "https://github.com/ahong717/Eink-weather/releases");
-                    String notes = rel.optString("body", "");
+                    String ua = "EinkWeather/" + curVer + " (Android)";
+                    String tag = "";
+                    String htmlUrl = "https://github.com/ahong717/Eink-weather/releases";
+                    String notes = "";
                     String apkUrl = "";
-                    org.json.JSONArray assets = rel.optJSONArray("assets");
-                    if (assets != null) {
-                        for (int i = 0; i < assets.length(); i++) {
-                            org.json.JSONObject a = assets.optJSONObject(i);
-                            if (a == null) continue;
-                            String name = a.optString("name", "");
-                            if (name.toLowerCase(java.util.Locale.US).endsWith(".apk")) {
-                                apkUrl = a.optString("browser_download_url", "");
-                                break;
+                    try {
+                        String jsonStr = WeatherRepository.httpGet(
+                            "https://api.github.com/repos/ahong717/Eink-weather/releases/latest", ua
+                        );
+                        org.json.JSONObject rel = new org.json.JSONObject(jsonStr);
+                        tag = rel.optString("tag_name", "");
+                        htmlUrl = rel.optString("html_url", htmlUrl);
+                        notes = rel.optString("body", "");
+                        org.json.JSONArray assets = rel.optJSONArray("assets");
+                        if (assets != null) {
+                            for (int i = 0; i < assets.length(); i++) {
+                                org.json.JSONObject a = assets.optJSONObject(i);
+                                if (a == null) continue;
+                                String name = a.optString("name", "");
+                                if (name.toLowerCase(java.util.Locale.US).endsWith(".apk")) {
+                                    apkUrl = a.optString("browser_download_url", "");
+                                    break;
+                                }
                             }
                         }
+                    } catch (Exception relErr) {
+                        // Fallback to tags if no GitHub Release has been published yet (404)
+                        String tagsStr = WeatherRepository.httpGet(
+                            "https://api.github.com/repos/ahong717/Eink-weather/tags", ua
+                        );
+                        org.json.JSONArray tags = new org.json.JSONArray(tagsStr);
+                        if (tags.length() > 0) {
+                            tag = tags.getJSONObject(0).optString("name", "");
+                            apkUrl = "https://github.com/ahong717/Eink-weather/raw/main/EinkWeather.apk";
+                            htmlUrl = "https://github.com/ahong717/Eink-weather/tags";
+                        }
                     }
+                    String latestVer = tag.startsWith("v") || tag.startsWith("V") ? tag.substring(1) : tag;
                     out.put("ok", true);
                     out.put("currentVersion", curVer);
                     out.put("latestVersion", latestVer);
