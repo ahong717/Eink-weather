@@ -1,37 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M0,0h108v108h-108z" />
-    <group
-        android:pivotX="54"
-        android:pivotY="50"
-        android:scaleX="1.5"
-        android:scaleY="1.5"
-        android:translateY="4">
-        <!-- Sun circle -->
-        <path
-            android:fillColor="#00000000"
-            android:pathData="M42,46 m-11,0 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0"
-            android:strokeWidth="3.5"
-            android:strokeColor="#000000" />
-        <!-- Sun rays -->
-        <path
-            android:fillColor="#00000000"
-            android:pathData="M42,26v5 M42,61v5 M22,46h5 M28,32l3.5,3.5 M56,32l-3.5,3.5"
-            android:strokeWidth="3"
-            android:strokeColor="#000000"
-            android:strokeLineCap="round" />
-        <!-- Cloud -->
-        <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M42,74h34c6.5,0 11,-4.5 11,-10.5c0,-5.5 -4,-9.8 -9.5,-10.4C75.5,45.5 68.5,41 60.5,41c-8.5,0 -15.5,6 -17,14c-5,0.8 -8.5,4.8 -8.5,9.8C35,70.2 38,74 42,74z"
-            android:strokeWidth="3.5"
-            android:strokeColor="#000000"
-            android:strokeLineJoin="round" />
-    </group>
-</vector>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_bg" />
+    <foreground android:drawable="@drawable/ic_launcher_fg" />
+</adaptive-icon>
