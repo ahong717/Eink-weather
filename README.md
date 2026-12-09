@@ -4,7 +4,8 @@
 
 ## 📥 直接下載安裝 APK
 
-- **最新發行版（v1.2.1 / build 5）**：[下載 EinkWeather.apk](https://github.com/ahong717/Eink-weather/raw/main/EinkWeather.apk)（備用路徑：[release/EinkWeather.apk](https://github.com/ahong717/Eink-weather/raw/main/release/EinkWeather.apk)）
+- **最新發行版（v1.2.2 / build 6）**：[下載 EinkWeather.apk](https://github.com/ahong717/Eink-weather/raw/main/EinkWeather.apk)（備用路徑：[release/EinkWeather.apk](https://github.com/ahong717/Eink-weather/raw/main/release/EinkWeather.apk)）
+- [版本變更紀錄](CHANGELOG.md)
 - 系統需求：Android 8.0（API 26）以上
 
 ---
@@ -14,7 +15,7 @@
 - **純黑白電子紙最佳化排版**：
   - **直向／橫向響應式版面**：針對 `720×1440 @ 288dpi` 與大尺寸電子書閱讀器最佳化，支援純白底黑字與深色反轉模式。
   - **逐時預報**：一行 6 格、支援手指左右滑動與 `< 1/N >` 切換；目前頁碼點擊跳回現在；在 `1/N` 頁 800ms 內連按兩下 `<` 可回看過去時段 `0/N`。
-  - **未來 3 / 5 / 7 天預報**：直立溫度區間條與大字體清晰排版（日期、高低溫、圖示與降雨機率放大易讀）。
+  - **未來預報**：從明天起顯示資料來源實際提供的天數，含高低溫、天氣圖示與降雨。今天的高低溫與至午夜最高降雨機率集中在首頁上方。
   - **2×3 六宮格精簡指標**：顯示 **AQI、UV、濕度 / 露點、風向 / 風速、今日雨量、日出 / 日沒**（支援自訂順序與個別開關，最後一列自動對齊平分寬度）。
 - **三種氣象資料來源 + 統一原生快取**：
   - **Open-Meteo**（免 Key・預設，含 Air Quality AQI/UV 與全球城市搜尋）。
@@ -28,7 +29,7 @@
   - 預設跟隨系統語言（`繁體中文` / `English`），亦可於設定頁手動切換。
 - **鎖屏同步、桌面小工具與參考連結**：
   - **鎖屏圖檔同步**：自動繪製純黑白鎖屏圖檔 `lockscreen_weather.png` 並透過 `WallpaperManager.FLAG_LOCK` 更新鎖屏桌布。
-  - **4×1 / 4×2 桌面小工具（Widget）**：純黑白高對比小工具，直接讀取原生統一快取。
+  - **4×1／2×2／4×2 桌面小工具（Widget）**：顯示天氣圖示、目前溫度和今日高低溫，CWA／Open-Meteo 顯示每日最高降雨機率，MET Norway 顯示今日預估雨量。4×2 加上四個預報時段。點卡片開啟 App，資料隨既有天氣快取更新。
   - **參考網頁與資訊連結**：預設提供中央氣象署潮汐、NCDR 民生示警、地震報告，並支援自訂新增／刪除連結。
 - **App 內 GitHub 線上更新（OTA）**：
   - 設定內建「檢查 GitHub 更新」，自動追蹤 `ahong717/Eink-weather` 最新 Release 或 Tag，一鍵下載新版 APK 並喚起系統安裝器升級。
@@ -39,8 +40,8 @@
 
 1. 編輯 `AndroidManifest.xml` 調升 `android:versionCode` 與 `android:versionName`。
 2. 同步更新 `version.json` 與 `README.md` 版本號。
-3. 使用純 Android SDK 編譯並以同一把 Keystore 簽章輸出 `EinkWeather.apk` 與 `release/EinkWeather.apk`。
-4. 推送至 GitHub `main` 分支並建立對應版本 Tag（如 `v1.2.1`）。
+3. 執行 `build_apk.ps1`，以同一把 Keystore 簽章輸出 `build_out/EinkWeather.apk`。驗證後再更新發布用的 `EinkWeather.apk` 與 `release/EinkWeather.apk`。
+4. 推送至 GitHub `main` 分支並建立對應版本 Tag（如 `v1.2.2`）。
 
 ---
 

@@ -16,6 +16,9 @@ import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
+import java.time.DateTimeException;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
@@ -96,6 +99,12 @@ public class WeatherRepository {
                 }
                 if (!cfg.has("lang")) {
                     cfg.put("lang", "sys");
+                }
+                if (!cfg.has("lockscreenPath")) {
+                    cfg.put("lockscreenPath", "");
+                }
+                if (cfg.has("einkScreenOffOverlay")) {
+                    cfg.remove("einkScreenOffOverlay");
                 }
                 if (!cfg.has("infoLinks")) {
                     cfg.put("infoLinks", buildDefaultInfoLinks());
@@ -197,6 +206,7 @@ public class WeatherRepository {
             cfg.put("darkMode", false);
             cfg.put("dailyDays", 7);
             cfg.put("lang", "sys");
+            cfg.put("lockscreenPath", "");
             cfg.put("activeCityId", "tp_daan");
 
             JSONArray cities = new JSONArray();
@@ -435,8 +445,21 @@ public class WeatherRepository {
                         || summary.contains(county.replace("臺", "台")) || summary.contains("臺灣") || summary.contains("台灣");
                     if (matchesArea) {
                         JSONObject a = new JSONObject();
-                        a.put("title", title.isEmpty() ? term : title);
-                        a.put("desc", "NCDR 民生示警" + (summary.isEmpty() ? "" : " · " + trimText(summary, 60)));
+                        String cleanTitle = title.isEmpty() ? term : title;
+                        String cleanSum = summary.replaceAll("\\s+", " ").trim();
+                        String eff = e.optString("effective", e.optString("updated", ""));
+                        String exp = e.optString("expires", "");
+                        String timeRange = "";
+                        if (!eff.isEmpty() && eff.length() >= 16) timeRange = eff.substring(5, 16).replace("T", " ");
+                        if (!exp.isEmpty() && exp.length() >= 16) {
+                            String expShort = exp.substring(5, 16).replace("T", " ");
+                            timeRange = timeRange.isEmpty() ? ("至 " + expShort) : (timeRange + " ~ " + expShort);
+                        }
+                        a.put("title", cleanTitle);
+                        a.put("source", "NCDR 民生示警");
+                        a.put("timeRange", timeRange);
+                        a.put("desc", cleanSum.isEmpty() ? term : trimText(cleanSum, 60));
+                        a.put("fullDesc", cleanSum.isEmpty() ? cleanTitle : cleanSum);
                         out.put(a);
                     }
                 }
@@ -482,9 +505,13 @@ public class WeatherRepository {
                             if (latestMs > 0 && (now - latestMs) <= maxAge) {
                                 String name = optAny(item, "cwaTyphoonName", "CwaTyphoonName", "typhoonName", "TyphoonName");
                                 if (name.isEmpty()) name = "颱風警報/消息";
+                                String fixShort = latestStr.substring(0, Math.min(16, latestStr.length())).replace("T", " ");
                                 JSONObject a = new JSONObject();
                                 a.put("title", "颱風動態：" + name);
-                                a.put("desc", "CWA " + dsId + " · 定位 " + latestStr.substring(0, Math.min(16, latestStr.length())).replace("T", " "));
+                                a.put("source", "中央氣象署");
+                                a.put("timeRange", "定位 " + fixShort);
+                                a.put("desc", "最新定位 " + fixShort);
+                                a.put("fullDesc", "颱風名稱：" + name + "\n最新定位時間：" + fixShort + "\n請留意中央氣象署最新颱風動態與警報資訊。");
                                 out.put(a);
                             }
                         }
@@ -506,17 +533,30 @@ public class WeatherRepository {
                                 for (int j = 0; j < haz.length(); j++) {
                                     JSONObject h = haz.optJSONObject(j);
                                     if (h == null) continue;
+                                    String startT = "";
+                                    String endT = "";
                                     JSONObject vt = h.optJSONObject("validTime");
                                     if (vt != null) {
-                                        long endMs = parseIsoTime(vt.optString("endTime", ""));
+                                        startT = vt.optString("startTime", "");
+                                        endT = vt.optString("endTime", "");
+                                        long endMs = parseIsoTime(endT);
                                         if (endMs > 0 && endMs < now) continue;
                                     }
                                     JSONObject info = h.optJSONObject("info");
                                     String phen = info != null ? info.optString("phenomena", "天氣警特報") : "天氣警特報";
                                     String sig = info != null ? info.optString("significance", "") : "";
+                                    String tr = "";
+                                    if (startT.length() >= 16) tr = startT.substring(5, 16).replace("T", " ");
+                                    if (endT.length() >= 16) {
+                                        String es = endT.substring(5, 16).replace("T", " ");
+                                        tr = tr.isEmpty() ? ("至 " + es) : (tr + " ~ " + es);
+                                    }
                                     JSONObject a = new JSONObject();
                                     a.put("title", ln + " " + phen + sig);
-                                    a.put("desc", "中央氣象署 W-C0033-001");
+                                    a.put("source", "中央氣象署");
+                                    a.put("timeRange", tr);
+                                    a.put("desc", tr.isEmpty() ? (phen + sig + "生效中") : tr);
+                                    a.put("fullDesc", ln + "發布" + phen + sig + (tr.isEmpty() ? "" : "\n有效時段：" + tr) + "\n請留意最新天氣變化並注意安全。");
                                     out.put(a);
                                 }
                             }
@@ -551,6 +591,8 @@ public class WeatherRepository {
         JSONArray hTemps = hourlyObj != null ? hourlyObj.optJSONArray("temperature_2m") : new JSONArray();
         JSONArray hPops = hourlyObj != null ? hourlyObj.optJSONArray("precipitation_probability") : new JSONArray();
         JSONArray hCodes = hourlyObj != null ? hourlyObj.optJSONArray("weather_code") : new JSONArray();
+        String forecastZone = wx.optString("timezone", ZoneId.systemDefault().getId());
+        JSONArray rainPeriods = openMeteoRainPeriods(hTimes, hPops, forecastZone);
 
         String nowHourPrefix = cur.optString("time", "");
         if (nowHourPrefix.length() >= 13) nowHourPrefix = nowHourPrefix.substring(0, 13);
@@ -641,6 +683,8 @@ public class WeatherRepository {
         out.put("current", current);
         out.put("pastHourly", pastHourly);
         out.put("futureHourly", futureHourly);
+        out.put("forecastZone", forecastZone);
+        out.put("rainPeriods", rainPeriods);
         out.put("daily", daily);
         out.put("alerts", alerts);
         return out;
@@ -779,6 +823,7 @@ public class WeatherRepository {
         out.put("sourceName", "MET Norway");
         out.put("attribution", "來源：MET Norway");
         out.put("popUnit", "mm");
+        out.put("forecastZone", "Asia/Taipei");
         out.put("hourlyIntervalHours", 1);
         out.put("current", current);
         out.put("pastHourly", pastHourly);
@@ -975,9 +1020,54 @@ public class WeatherRepository {
         out.put("current", current);
         out.put("pastHourly", pastHourly);
         out.put("futureHourly", futureHourly);
+        out.put("forecastZone", "Asia/Taipei");
+        out.put("rainPeriods", cwaRainPeriods(elPoP));
         out.put("daily", daily);
         out.put("alerts", alerts);
         return out;
+    }
+
+    private static JSONArray openMeteoRainPeriods(JSONArray times, JSONArray pops, String zone) throws Exception {
+        JSONArray periods = new JSONArray();
+        ZoneId zoneId;
+        try {
+            zoneId = ZoneId.of(zone);
+        } catch (DateTimeException e) {
+            return periods;
+        }
+        for (int i = 0; i < times.length(); i++) {
+            double pop = pops.optDouble(i, Double.NaN);
+            if (!(pop >= 0 && pop <= 100)) continue;
+            try {
+                long end = LocalDateTime.parse(times.optString(i)).atZone(zoneId).toInstant().toEpochMilli();
+                addRainPeriod(periods, end - 3_600_000L, end, pop);
+            } catch (DateTimeException ignored) {
+                // A malformed timestamp cannot be matched to a forecast period.
+            }
+        }
+        return periods;
+    }
+
+    private static JSONArray cwaRainPeriods(JSONObject element) throws Exception {
+        JSONArray periods = new JSONArray();
+        JSONArray times = element == null ? null : element.optJSONArray("Time");
+        if (times == null && element != null) times = element.optJSONArray("time");
+        if (times == null) return periods;
+        for (int i = 0; i < times.length(); i++) {
+            JSONObject period = times.optJSONObject(i);
+            if (period == null) continue;
+            long start = parseIsoTime(optAny(period, "StartTime", "startTime"));
+            long end = parseIsoTime(optAny(period, "EndTime", "endTime"));
+            double pop = parseDoubleOr(getFDValAt(element, i, "ProbabilityOfPrecipitation"), Double.NaN);
+            if (start > 0 && end > start && pop >= 0 && pop <= 100) {
+                addRainPeriod(periods, start, end, pop);
+            }
+        }
+        return periods;
+    }
+
+    private static void addRainPeriod(JSONArray periods, long start, long end, double pop) throws Exception {
+        periods.put(new JSONObject().put("start", start).put("end", end).put("pop", pop));
     }
 
     private static void futureOrPastCwa(JSONArray arr, JSONArray times, JSONObject elT, JSONObject elPoP, JSONObject elWx,

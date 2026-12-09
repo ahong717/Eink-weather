@@ -1,13 +1,21 @@
 package com.eink.weather;
 
 import android.app.WallpaperManager;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
+import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.media.MediaScannerConnection;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.util.DisplayMetrics;
 
 import org.json.JSONArray;
@@ -15,13 +23,17 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.ArrayList;
 import java.util.Locale;
 
 public class LockscreenRenderer {
+    private static final String TAG = "EinkWeather";
+    private static final String FILE_NAME = "lockscreen_weather.png";
 
-    public static String renderAndSetLockscreen(Context ctx, JSONObject data, boolean setWallpaper) throws Exception {
+    public static synchronized String renderAndSetLockscreen(Context ctx, JSONObject data, boolean setWallpaper) throws Exception {
         if (data == null) throw new Exception("尚無天氣資料");
         DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
         int w = dm.widthPixels > 0 ? dm.widthPixels : 720;
@@ -190,18 +202,164 @@ public class LockscreenRenderer {
             drawMetricCell(c, p, midX + 16 * sx, midY + 32 * sx, "風向 / 風速", cur.optString("windDir", "—") + " " + cur.optString("windSpeed", "—") + " m/s", sx);
         }
 
-        File dir = ctx.getExternalFilesDir(null);
-        File outFile = new File(dir, "lockscreen_weather.png");
-        FileOutputStream fos = new FileOutputStream(outFile);
-        bmp.compress(Bitmap.CompressFormat.PNG, 100, fos);
-        fos.flush();
-        fos.close();
+        // 1. Always write private fast-access copy
+        File privateFile = new File(ctx.getExternalFilesDir(null), "lockscreen_weather.png");
+        writeBitmapPng(bmp, privateFile);
+
+        // 2. Write custom path if configured (fallback silently to private copy if unprivileged)
+        File outFile = resolveOutputFile(ctx);
+        String savedNote = "";
+        if (!outFile.getAbsolutePath().equals(privateFile.getAbsolutePath())) {
+            try {
+                writeBitmapPng(bmp, outFile);
+            } catch (Exception customErr) {
+                android.util.Log.w(TAG, "Custom PNG write failed; using private copy", customErr);
+                outFile = privateFile;
+                savedNote = " (fallback)";
+            }
+        }
+
+        // 3. Sync in-place to public Pictures/EinkWeather/lockscreen_weather.png
+        saveToPublicPictures(ctx, bmp);
 
         if (setWallpaper) {
             WallpaperManager.getInstance(ctx).setBitmap(bmp, null, true, WallpaperManager.FLAG_LOCK);
         }
         bmp.recycle();
-        return outFile.getAbsolutePath();
+        return outFile.getAbsolutePath() + savedNote;
+    }
+
+    private static void writeBitmapPng(Bitmap bmp, File target) throws Exception {
+        File parent = target.getParentFile();
+        if (parent != null && !parent.exists()) parent.mkdirs();
+        try (FileOutputStream fos = new FileOutputStream(target)) {
+            if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, fos)) {
+                throw new java.io.IOException("PNG encoding failed");
+            }
+            fos.flush();
+        }
+    }
+
+    private static void saveToPublicPictures(Context ctx, Bitmap bmp) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                saveToMediaStore(ctx, bmp);
+            } else {
+                File pubDir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "EinkWeather");
+                File pubFile = new File(pubDir, "lockscreen_weather.png");
+                writeBitmapPng(bmp, pubFile);
+                MediaScannerConnection.scanFile(ctx, new String[]{pubFile.getAbsolutePath()}, new String[]{"image/png"}, null);
+                android.util.Log.i(TAG, "Public gallery saved (legacy): " + pubFile.getAbsolutePath());
+            }
+        } catch (Exception e) {
+            android.util.Log.e(TAG, "Public gallery export failed; private copy retained", e);
+        }
+    }
+
+    private static void saveToMediaStore(Context ctx, Bitmap bmp) throws Exception {
+        ContentResolver resolver = ctx.getContentResolver();
+        Uri collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+        String folder = Environment.DIRECTORY_PICTURES + "/EinkWeather/";
+        String[] columns = {MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME,
+                MediaStore.MediaColumns.OWNER_PACKAGE_NAME};
+        ArrayList<Uri> exact = new ArrayList<>();
+        ArrayList<Uri> duplicates = new ArrayList<>();
+        try (Cursor rows = resolver.query(collection, columns,
+                MediaStore.MediaColumns.RELATIVE_PATH + " IN (?,?)",
+                new String[]{folder, folder.substring(0, folder.length() - 1)}, null)) {
+            if (rows == null) throw new java.io.IOException("MediaStore query returned null");
+            while (rows.moveToNext()) {
+                String name = rows.getString(1);
+                Uri uri = android.content.ContentUris.withAppendedId(collection, rows.getLong(0));
+                if (FILE_NAME.equals(name)) {
+                    exact.add(uri);
+                } else if (name != null && name.matches("lockscreen_weather ?\\([1-9][0-9]*\\)\\.png")
+                        && ctx.getPackageName().equals(rows.getString(2))) {
+                    duplicates.add(uri);
+                }
+            }
+        }
+
+        Uri saved = null;
+        Exception updateError = null;
+        for (Uri uri : exact) {
+            try {
+                setPending(resolver, uri, 1);
+                writeMediaPng(resolver, uri, bmp);
+                setPending(resolver, uri, 0);
+                saved = uri;
+                break;
+            } catch (Exception e) {
+                updateError = e;
+                android.util.Log.w(TAG, "Public overwrite failed: " + uri, e);
+            }
+        }
+        for (Uri uri : exact) {
+            if (!uri.equals(saved)) deleteMediaRow(resolver, uri);
+        }
+        if (saved == null) {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, FILE_NAME);
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH, folder);
+            values.put(MediaStore.MediaColumns.MIME_TYPE, "image/png");
+            values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+            saved = resolver.insert(collection, values);
+            if (saved == null) throw new java.io.IOException("MediaStore insert returned null", updateError);
+            try {
+                try (Cursor row = resolver.query(saved, new String[]{MediaStore.MediaColumns.DISPLAY_NAME},
+                        null, null, null)) {
+                    if (row == null || !row.moveToFirst() || !FILE_NAME.equals(row.getString(0))) {
+                        throw new java.io.IOException("MediaStore did not reserve the exact filename");
+                    }
+                }
+                writeMediaPng(resolver, saved, bmp);
+                setPending(resolver, saved, 0);
+            } catch (Exception e) {
+                try {
+                    deleteMediaRow(resolver, saved);
+                } catch (Exception cleanup) {
+                    e.addSuppressed(cleanup);
+                }
+                throw e;
+            }
+        }
+        for (Uri uri : duplicates) deleteMediaRow(resolver, uri);
+        android.util.Log.i(TAG, "Public gallery saved: " + saved);
+    }
+
+    private static void deleteMediaRow(ContentResolver resolver, Uri uri) throws java.io.IOException {
+        if (resolver.delete(uri, null, null) != 1) {
+            throw new java.io.IOException("MediaStore delete did not remove " + uri);
+        }
+    }
+
+    private static void setPending(ContentResolver resolver, Uri uri, int pending) throws java.io.IOException {
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.MediaColumns.IS_PENDING, pending);
+        if (resolver.update(uri, values, null, null) != 1) {
+            throw new java.io.IOException("MediaStore pending update failed: " + uri);
+        }
+    }
+
+    private static void writeMediaPng(ContentResolver resolver, Uri uri, Bitmap bmp) throws java.io.IOException {
+        try (OutputStream output = resolver.openOutputStream(uri, "wt")) {
+            if (output == null || !bmp.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                throw new java.io.IOException("MediaStore PNG write failed");
+            }
+            output.flush();
+        }
+    }
+
+    public static File resolveOutputFile(Context ctx) {
+        JSONObject cfg = WeatherRepository.getConfig(ctx);
+        String custom = cfg.optString("lockscreenPath", "").trim();
+        if (!custom.isEmpty()) {
+            if (custom.toLowerCase(Locale.US).endsWith(".png")) {
+                return new File(custom);
+            }
+            return new File(custom, "lockscreen_weather.png");
+        }
+        return new File(ctx.getExternalFilesDir(null), "lockscreen_weather.png");
     }
 
     private static void drawMetricCell(Canvas c, Paint p, float x, float y, String label, String val, float sx) {

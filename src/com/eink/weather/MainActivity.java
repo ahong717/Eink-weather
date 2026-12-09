@@ -34,12 +34,14 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
     private static final int REQ_LOC = 101;
+    private static final int REQ_GALLERY_WRITE = 102;
     private WebView webView;
     private final ExecutorService executor = Executors.newCachedThreadPool();
     private BroadcastReceiver unlockReceiver;
     private ConnectivityManager.NetworkCallback networkCallback;
 
     private FrameLayout rootLayout;
+    private boolean dashboardNavigationVisible = true;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -151,7 +153,34 @@ public class MainActivity extends Activity {
                     dark ? 0 : (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR)
                 );
             }
+            applyDashboardNavigation();
         });
+    }
+
+    private void applyDashboardNavigation() {
+        Window window = getWindow();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowInsetsController controller = window.getInsetsController();
+            if (controller == null) return;
+            controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            if (dashboardNavigationVisible) {
+                controller.show(WindowInsets.Type.navigationBars());
+            } else {
+                controller.hide(WindowInsets.Type.navigationBars());
+            }
+        } else {
+            View decor = window.getDecorView();
+            int hideNavigation = View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+            int flags = decor.getSystemUiVisibility();
+            decor.setSystemUiVisibility(dashboardNavigationVisible ? flags & ~hideNavigation : flags | hideNavigation);
+        }
+        if (rootLayout != null) rootLayout.requestApplyInsets();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) applyDashboardNavigation();
     }
 
     @Override
@@ -167,6 +196,10 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_GALLERY_WRITE) {
+            new AndroidBridge().syncLockscreenFromCache();
+            return;
+        }
         if (requestCode == REQ_LOC) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 runLocateFlow();
@@ -227,6 +260,15 @@ public class MainActivity extends Activity {
 
     public class AndroidBridge {
         @JavascriptInterface
+        public void setDashboardNavigationVisible(boolean visible) {
+            runOnUiThread(() -> {
+                if (dashboardNavigationVisible == visible) return;
+                dashboardNavigationVisible = visible;
+                applyDashboardNavigation();
+            });
+        }
+
+        @JavascriptInterface
         public String getConfigJson() {
             return WeatherRepository.getConfig(MainActivity.this).toString();
         }
@@ -238,8 +280,7 @@ public class MainActivity extends Activity {
                 WeatherRepository.saveConfig(MainActivity.this, cfg);
                 applyDisplayMode(cfg);
                 WeatherJobService.schedule(MainActivity.this);
-                WeatherWidget4x1Provider.updateAll(MainActivity.this);
-                WeatherWidget4x2Provider.updateAll(MainActivity.this);
+                WeatherWidgetProvider.updateAllWidgets(MainActivity.this);
             } catch (Exception ignored) {}
         }
 
@@ -276,8 +317,7 @@ public class MainActivity extends Activity {
         public void fetchWeatherAsync() {
             executor.execute(() -> {
                 WeatherRepository.FetchResult res = WeatherRepository.fetchAndCache(MainActivity.this);
-                WeatherWidget4x1Provider.updateAll(MainActivity.this);
-                WeatherWidget4x2Provider.updateAll(MainActivity.this);
+                WeatherWidgetProvider.updateAllWidgets(MainActivity.this);
                 if (res.ok && res.data != null) {
                     JSONObject cfg = WeatherRepository.getConfig(MainActivity.this);
                     if (cfg.optBoolean("autoLockscreen", false)) {
@@ -297,7 +337,39 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String getLockscreenPath() {
+            return LockscreenRenderer.resolveOutputFile(MainActivity.this).getAbsolutePath();
+        }
+
+        @JavascriptInterface
+        public String getDefaultLockscreenPath() {
+            return new java.io.File(getExternalFilesDir(null), "lockscreen_weather.png").getAbsolutePath();
+        }
+
+        @JavascriptInterface
+        public void copyText(String text) {
+            try {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (cm != null) {
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("EinkWeather", text));
+                }
+            } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface
         public void syncLockscreenNow() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT <= 28
+                        && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                                != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_GALLERY_WRITE);
+                } else {
+                    syncLockscreenFromCache();
+                }
+            });
+        }
+
+        private void syncLockscreenFromCache() {
             executor.execute(() -> {
                 try {
                     JSONObject cfg = WeatherRepository.getConfig(MainActivity.this);

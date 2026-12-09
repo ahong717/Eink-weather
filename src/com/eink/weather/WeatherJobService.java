@@ -43,8 +43,7 @@ public class WeatherJobService extends JobService {
                                 LockscreenRenderer.renderAndSetLockscreen(getApplicationContext(), res.data, true);
                             } catch (Exception ignored) {}
                         }
-                        WeatherWidget4x1Provider.updateAll(getApplicationContext());
-                        WeatherWidget4x2Provider.updateAll(getApplicationContext());
+                        WeatherWidgetProvider.updateAllWidgets(getApplicationContext());
                     }
                 }
             } finally {

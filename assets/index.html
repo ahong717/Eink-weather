@@ -97,6 +97,12 @@
     flex: none;
     padding-bottom: .1rem;
   }
+  .header, .lockscreen-card {
+    --bg: #FFFFFF;
+    --fg: #000000;
+    background: var(--bg);
+    color: var(--fg);
+  }
   .header-top {
     display: flex;
     justify-content: space-between;
@@ -118,46 +124,79 @@
     flex-shrink: 0;
   }
   .header-actions button {
+    border: 1.2px solid var(--fg);
     border-radius: 999px;
     padding: .2rem .6rem;
     min-height: 1.75rem;
     font-size: .82rem;
   }
+  .header-actions button:active, .lockscreen-card-actions button:active {
+    background: var(--bg) !important;
+    color: var(--fg) !important;
+    outline: 1px solid var(--fg);
+    outline-offset: -3px;
+  }
   .hero {
     display: flex;
+    justify-content: flex-start;
     align-items: center;
-    justify-content: space-between;
-    gap: .5rem;
+    gap: .6rem;
   }
-  .hero-left {
-    display: flex;
-    align-items: center;
-    gap: .55rem;
+  .hero-range {
+    flex-shrink: 0;
+    font-weight: 600;
+    white-space: nowrap;
   }
   .hero-temp {
-    font-size: 3.8rem;
-    font-weight: 700;
+    font-size: clamp(3.4rem, 14vw, 4.75rem);
+    font-weight: 800;
     line-height: 0.95;
-    letter-spacing: -1px;
+    letter-spacing: -.035em;
   }
   .hero-icon svg {
-    width: 3.1rem;
-    height: 3.1rem;
     display: block;
+    width: 3.5rem;
+    height: 3.5rem;
   }
-  .hero-right {
-    text-align: right;
-    font-size: .9rem;
-    font-weight: 400;
-  }
-  .hero-cond {
+  .hero-icon svg path, .hero-icon svg circle { stroke-width: 2.2; }
+  .hero-side { margin-left: .35rem; min-width: 0; }
+  .side-cond {
     font-size: 1.05rem;
     font-weight: 700;
-    margin-bottom: .1rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .side-range {
+    font-size: .85rem;
+    font-weight: 600;
+    margin-top: .2rem;
+    white-space: nowrap;
   }
   .meta-line {
     margin-top: .25rem;
-    font-size: .84rem;
+    font-size: clamp(11px, 3vw, 14px);
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: .35rem;
+    white-space: nowrap;
+  }
+  .source-info { display: inline-flex; min-width: 0; gap: .2em; justify-content: flex-end; }
+  #ui-source-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #ui-updated-at { flex-shrink: 0; }
+  .alert-reopen-btn {
+    border: 1.2px solid var(--fg);
+    background: var(--bg);
+    color: var(--fg);
+    border-radius: 999px;
+    padding: .08rem .35rem;
+    font-size: .76rem;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
     font-weight: 400;
     display: flex;
     justify-content: space-between;
@@ -208,36 +247,69 @@
     letter-spacing: 0.3px;
   }
 
-  /* Alert Banner */
+  /* Alert Banner (Compact single-row + switcher + close) */
   .alert-box {
     flex: none;
-    border-top: 2px solid var(--fg);
+    border: 1.5px solid var(--fg);
+    border-radius: 8px;
     background: var(--bg);
     color: var(--fg);
-    padding: .4rem 0 .1rem 0;
+    padding: .26rem .42rem;
     display: none;
+    align-items: center;
+    gap: .35rem;
   }
   .alert-box.visible {
-    display: block;
-  }
-  .alert-head-row {
     display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: .4rem;
   }
-  .alert-head {
-    font-size: .9rem;
+  .alert-line-text {
+    flex: 1;
+    min-width: 0;
+    font-size: .82rem;
+    line-height: 1.28;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    cursor: pointer;
+  }
+  .alert-line-title {
     font-weight: 700;
   }
-  .alert-src {
-    font-size: .76rem;
+  .alert-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: .28rem;
     flex-shrink: 0;
   }
-  .alert-body {
-    margin-top: .15rem;
-    font-size: .8rem;
-    line-height: 1.3;
+  .alert-controls .btn-group button {
+    padding: .1rem .32rem;
+    font-size: .76rem;
+  }
+  .alert-close-btn {
+    border: 1px solid var(--fg);
+    background: var(--bg);
+    color: var(--fg);
+    border-radius: 6px;
+    padding: .1rem .36rem;
+    font-size: .78rem;
+    font-weight: 700;
+    line-height: 1.2;
+    cursor: pointer;
+  }
+  .alert-detail-meta {
+    font-size: .84rem;
+    padding-bottom: .45rem;
+    margin-bottom: .5rem;
+    border-bottom: 1px dashed var(--fg);
+  }
+  .alert-detail-body {
+    font-size: .96rem;
+    line-height: 1.55;
+    max-height: 52vh;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    margin-bottom: .75rem;
   }
 
   /* Unified Segmented Button Group */
@@ -526,6 +598,11 @@
     background: var(--bg);
     box-shadow: 2px 3px 0 var(--fg);
   }
+  .s-card-display {
+    border-width: 1.2px;
+    border-radius: 12px;
+    box-shadow: none;
+  }
   .s-card-head {
     display: flex;
     justify-content: space-between;
@@ -599,6 +676,46 @@
   }
   .s-row-card:last-child {
     margin-bottom: 0;
+  }
+  .lockscreen-card.s-row-card {
+    flex-direction: column;
+    align-items: stretch;
+    border: 1.2px solid var(--fg);
+    border-radius: 12px;
+    box-shadow: none;
+  }
+  .lockscreen-card-head, .lockscreen-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .lockscreen-card-head { justify-content: space-between; }
+  .lockscreen-card-head > div:first-child { min-width: 0; }
+  .lockscreen-card .s-toggle-wrap { flex-shrink: 0; }
+  .lockscreen-path-box {
+    border: 1.2px solid var(--fg);
+    border-radius: 8px;
+    padding: 7px 8px;
+    font-size: .78rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .lockscreen-path-label { font-weight: 700; }
+  .lockscreen-card-actions input {
+    flex: 1 1 0;
+    min-width: 0;
+    border: 1.2px solid var(--fg);
+    border-radius: 8px;
+    padding: 6px;
+    font-size: .74rem;
+  }
+  .lockscreen-card-actions input::placeholder { color: var(--fg); opacity: 1; }
+  .lockscreen-card-actions .pill-btn {
+    flex: 0 0 auto;
+    padding-inline: .42rem;
+    font-size: .73rem;
+    border-width: 1.2px;
+    white-space: nowrap;
   }
   .s-row-card.selected {
     border-width: 2px;
@@ -737,6 +854,8 @@
     line-height: 1.45;
     margin-bottom: 12px;
     white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: anywhere;
   }
   #sections-container > .section:first-child {
     border-top: none;
@@ -756,7 +875,10 @@
       align-content: start;
     }
     .header { grid-column: 1; grid-row: 1; }
-    .header-top { flex-direction: column; align-items: flex-start; gap: .3rem; }
+    .hero-temp { font-size: 3.25rem; }
+    .hero-icon svg { width: min(3.5rem, 18vh); height: min(3.5rem, 18vh); }
+    .side-cond { font-size: clamp(.85rem, 3.5vh, 1.05rem); }
+    .meta-line { font-size: clamp(10px, 2.5vh, 13px); }
     #status-banner { grid-column: 1; grid-row: 4; }
     #sections-container { display: contents; }
     .section-hourly { grid-column: 2; grid-row: 1; border-top: none; padding-top: 0; }
@@ -776,24 +898,27 @@
     <div class="header-top">
       <div class="city-title" id="ui-city">台北市 大安區</div>
       <div class="header-actions">
-        <button id="btn-cities" data-i18n="btn_cities">切換城市</button>
-        <button id="btn-refresh" data-i18n="btn_refresh">更新</button>
+        <button id="btn-alert-reopen" class="alert-reopen-btn" style="display:none;"></button>
         <button id="btn-settings" data-i18n="btn_settings">⚙設定</button>
       </div>
     </div>
     <div class="hero">
-      <div class="hero-left">
-        <div class="hero-icon" id="ui-hero-icon"></div>
-        <div class="hero-temp" id="ui-temp">--°</div>
-      </div>
-      <div class="hero-right">
-        <div class="hero-cond" id="ui-cond" data-i18n="loading">載入中...</div>
-        <div><span data-i18n="feels_lbl">體感</span> <span id="ui-feels">—°</span> · <span data-i18n="rain_lbl">降雨</span> <span id="ui-pop">—%</span></div>
+      <div class="hero-icon" id="ui-hero-icon" aria-hidden="true"></div>
+      <div class="hero-temp" id="ui-temp">--°</div>
+      <div class="hero-side">
+        <div class="side-cond" id="ui-cond">—</div>
+        <div class="side-range">
+          <span data-i18n="hero_high">高</span> <span id="ui-hero-high">—</span>
+          <span data-i18n="hero_low">低</span> <span id="ui-hero-low">—</span>
+        </div>
       </div>
     </div>
     <div class="meta-line">
-      <span id="ui-source-label">來源：Open-Meteo</span>
-      <span id="ui-updated-at">尚未更新</span>
+      <div class="hero-range">
+        <span data-i18n="rain_lbl">降雨</span> <span id="ui-pop">—</span> ·
+        <span data-i18n="feels_lbl">體感</span> <span id="ui-feels">—</span>
+      </div>
+      <span class="source-info"><span id="ui-source-label">來源：Open-Meteo</span><span id="ui-updated-at">尚未更新</span></span>
     </div>
   </div>
 
@@ -801,24 +926,12 @@
   <div id="sections-container"></div>
 </div>
 
-<!-- City Switcher Modal -->
-<div id="modal-cities" class="modal">
-  <div class="modal-inner">
-    <div class="modal-head">
-      <div class="modal-title" data-i18n="modal_cities_title">切換城市</div>
-      <button id="btn-close-cities" data-i18n="btn_close">關閉</button>
-    </div>
-    <button id="btn-locate-now" style="width:100%;margin-bottom:10px;" data-i18n="btn_locate_now">◎ 依自動定位</button>
-    <div id="quick-city-list" style="margin-bottom:12px;"></div>
-    <button id="btn-goto-city-settings" style="width:100%;" data-i18n="btn_goto_city_settings">前往設定管理城市或郵遞區號</button>
-  </div>
-</div>
-
 <!-- Settings Modal -->
 <div id="modal-settings" class="modal">
   <div class="modal-inner">
     <div class="modal-head">
       <div class="modal-title" data-i18n="settings_title">⚙ 設定</div>
+      <button id="btn-refresh" class="pill-btn" data-i18n="btn_refresh">更新</button>
       <button id="btn-close-settings" class="pill-btn" data-i18n="btn_done">完成</button>
     </div>
 
@@ -862,27 +975,23 @@
     </div>
 
     <!-- 2. Power Mode, Update Interval & Lockscreen & Dark Mode -->
-    <div class="s-card">
+    <div class="s-card s-card-display">
       <div class="s-card-head">
         <div class="s-card-title" data-i18n="sec_mode_title">使用模式與更新時機</div>
         <div class="s-card-sub" data-i18n="sec_mode_sub">顯示與省電</div>
       </div>
 
       <div class="s-subsec">
-        <div class="s-subsec-title" data-i18n="sub_mode">使用模式</div>
-        <div id="mode-standby" class="s-radio-card">
-          <div class="s-radio-dot"></div>
-          <div>
-            <div class="s-row-title" data-i18n="mode_standby_title">長效待機</div>
-            <div class="s-row-desc" data-i18n="mode_standby_desc">省電休眠，逾時自動更新</div>
+        <div class="s-subsec-title" data-i18n="sub_mode">螢幕與電源</div>
+        <div class="s-row-card" id="row-keep-screen" style="flex-direction:column;align-items:stretch;gap:4px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div class="s-row-title" data-i18n="keep_screen_title" style="font-size:1.1rem;color:var(--fg);">螢幕保持恆亮</div>
+            <div class="s-toggle-wrap" id="btn-keep-screen">
+              <span class="s-toggle" id="tog-keep-screen"></span>
+              <span class="s-toggle-lbl" id="lbl-keep-screen" style="font-size:1rem;color:var(--fg);">關</span>
+            </div>
           </div>
-        </div>
-        <div id="mode-signage" class="s-radio-card">
-          <div class="s-radio-dot"></div>
-          <div>
-            <div class="s-row-title" data-i18n="mode_signage_title">桌面看板</div>
-            <div class="s-row-desc" data-i18n="mode_signage_desc">螢幕恆亮，適合接電擺設</div>
-          </div>
+          <div class="s-row-desc" data-i18n="keep_screen_desc" style="font-size:1rem;color:var(--fg);margin-top:0;white-space:normal;overflow:visible;text-overflow:clip;">開啟後螢幕不會自動關閉，適合接電擺設。</div>
         </div>
       </div>
 
@@ -908,11 +1017,26 @@
             <span class="s-toggle-lbl" id="lbl-dark-mode">關</span>
           </div>
         </div>
-        <div class="s-row-card" id="row-auto-lockscreen">
-          <div class="s-row-title" data-i18n="lbl_lockscreen">鎖屏圖檔同步</div>
-          <div class="s-toggle-wrap" id="btn-auto-lockscreen">
-            <span class="s-toggle" id="tog-auto-lockscreen"></span>
-            <span class="s-toggle-lbl" id="lbl-auto-lockscreen">關</span>
+        <div class="s-row-card lockscreen-card" id="row-auto-lockscreen">
+          <div class="lockscreen-card-head">
+            <div>
+              <div class="s-row-title" data-i18n="lbl_lockscreen">更新時同步儲存天氣截圖</div>
+              <div class="s-row-desc" data-i18n="lbl_lockscreen_desc">自動輸出圖檔，供閱讀器設為休眠畫面</div>
+            </div>
+            <div class="s-toggle-wrap" id="btn-auto-lockscreen">
+              <span class="s-toggle" id="tog-auto-lockscreen"></span>
+              <span class="s-toggle-lbl" id="lbl-auto-lockscreen">關</span>
+            </div>
+          </div>
+          <div class="lockscreen-path-box">
+            <span class="lockscreen-path-label" data-i18n="lockpath_label">儲存位置：</span>
+            <span id="lockscreen-path-desc">Pictures/EinkWeather/lockscreen_weather.png</span>
+          </div>
+          <div class="lockscreen-card-actions">
+            <input type="text" id="input-lockscreen-path" placeholder="自訂資料夾或 .png 路徑（留空用預設）" data-i18n-ph="lockpath_ph" />
+            <button id="btn-save-lockpath" class="pill-btn" data-i18n="btn_apply">套用</button>
+            <button id="btn-reset-lockpath" class="pill-btn" data-i18n="btn_default">預設</button>
+            <button id="btn-copy-lockpath" class="pill-btn" data-i18n="lockpath_copy">複製</button>
           </div>
         </div>
         <div class="s-row-card">
@@ -970,6 +1094,7 @@
       </div>
       <div class="s-subsec">
         <div class="s-subsec-title" data-i18n="sub_saved_cities">已儲存清單</div>
+        <button id="btn-locate-now" class="pill-btn" data-i18n="btn_locate_now">◎ 依自動定位</button>
         <div id="settings-city-list"></div>
       </div>
     </div>
@@ -1046,6 +1171,21 @@
   </div>
 </div>
 
+<!-- Pure B&W Alert Detail Modal -->
+<div id="modal-alert-detail" class="notice-overlay">
+  <div class="notice-box" style="max-width:440px;">
+    <div class="notice-title" id="ad-title"></div>
+    <div class="alert-detail-meta" id="ad-meta"></div>
+    <div class="alert-detail-body" id="ad-body"></div>
+    <div id="ad-nav" style="display:none;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">
+      <button id="btn-ad-prev" class="pill-btn" style="flex:1;"></button>
+      <span id="ad-page-lbl" style="font-size:.86rem;font-weight:700;padding:0 6px;">1/1</span>
+      <button id="btn-ad-next" class="pill-btn" style="flex:1;"></button>
+    </div>
+    <button id="btn-ad-close" style="width:100%;" data-i18n="btn_close">關閉</button>
+  </div>
+</div>
+
 <!-- Pure B&W Custom Alert Modal (replaces window.alert) -->
 <div id="modal-notice" class="notice-overlay">
   <div class="notice-box">
@@ -1073,10 +1213,11 @@
   const I18N = {
     zh: {
       app_title: 'E-Ink 天氣', ok: '確定', cancel: '取消',
-      btn_cities: '切換城市', btn_refresh: '更新', btn_settings: '⚙設定',
+      btn_refresh: '更新', btn_settings: '⚙設定',
+      hero_high: '高', hero_low: '低',
       loading: '載入中...', feels_lbl: '體感', rain_lbl: '降雨',
-      modal_cities_title: '切換城市', btn_close: '關閉',
-      btn_locate_now: '◎ 依自動定位', btn_goto_city_settings: '前往設定管理城市或郵遞區號',
+      btn_close: '關閉',
+      btn_locate_now: '◎ 依自動定位',
       settings_title: '⚙ 設定', btn_done: '完成',
       sec_lang_title: '語言 / Language', sec_lang_sub: '介面語言', lang_sys: '跟隨系統',
       sec_source_title: '資料來源', sec_source_sub: '天氣資料平台',
@@ -1084,10 +1225,15 @@
       cwa_key_lbl: 'CWA API Key（授權碼）：', cwa_key_ph: '貼上 CWA-xxxxxxxx-... 授權碼',
       btn_save_key: '儲存 Key', btn_load_file: '從手機檔案載入',
       sec_mode_title: '使用模式與更新時機', sec_mode_sub: '顯示與省電',
-      sub_mode: '使用模式', mode_standby_title: '長效待機', mode_standby_desc: '省電休眠，逾時自動更新',
-      mode_signage_title: '桌面看板', mode_signage_desc: '螢幕恆亮，適合接電擺設',
+      sub_mode: '螢幕與電源', keep_screen_title: '螢幕保持恆亮',
+      keep_screen_desc: '開啟後螢幕不會自動關閉，適合接電擺設。',
+      btn_copy_path: '複製路徑', btn_apply: '套用', btn_default: '預設',
+      lockpath_ph: '自訂資料夾或 .png 路徑（留空用預設）',
+      copied_msg: '已複製路徑', prev_alert: '上一則', next_alert: '下一則', alert_reopen: '▲ 示警({n})',
       sub_interval: '更新間隔', btn_manual_only: '僅手動', unit_hours: '小時',
-      sub_disp_cache: '顯示、鎖屏與快取', lbl_dark_mode: '深色模式', lbl_lockscreen: '鎖屏圖檔同步',
+      sub_disp_cache: '顯示、鎖屏與快取', lbl_dark_mode: '深色模式',
+      lbl_lockscreen: '更新時同步儲存天氣截圖', lbl_lockscreen_desc: '自動輸出圖檔，供閱讀器設為休眠畫面',
+      lockpath_label: '儲存位置：', lockpath_copy: '複製',
       lbl_cache: '離線快取', btn_clear: '清除',
       doze_note: '長效待機模式下，手機進入 Deep Doze 時系統會批次延後背景排程，屬正常省電行為；連網恢復或回到前景且距上次成功更新逾門檻時，會自動補抓。',
       sec_layout_title: '版面區塊', sec_layout_sub: '順序與顯示',
@@ -1105,14 +1251,12 @@
       attr_ncdr_t: 'NCDR 國家災害防救科技中心', attr_ncdr_d: '民生示警公開資料',
       attr_missing: '缺值欄位統一顯示「—」。',
       hourly_title: '逐時預報', daily_title_prefix: '未來 ', daily_title_suffix: ' 天（高低溫）',
-      d3: '3天', d5: '5天', d7: '7天', today: '今天',
       weekdays: ['週日', '週一', '週二', '週三', '週四', '週五', '週六'],
       updated_suffix: '更新', offline_tag: '（離線）',
       m_humidity: '濕度', m_dew: '露點', m_wind: '風', m_rainToday: '今日雨量',
       m_aqi: 'AQI', m_uv: 'UV', m_sunrise: '日出', m_sunset: '日沒',
       on_short: '開', off_short: '關', on_long: '開啟', off_long: '關閉',
       in_use: '● 使用中', btn_switch: '切換', btn_del: '刪除', btn_open: '開啟',
-      cur_tag: '（目前）', btn_select: '選擇',
       no_links: '尚無自訂資訊連結', confirm_del: '確定要刪除「{name}」嗎？', confirm_del_btn: '確認刪除',
       min_one_city: '至少需保留一個城市', need_title_url: '請輸入標題與連結網址',
       cooldown_msg: '未達 45 分鐘不更新（剩餘 {m} 分鐘）',
@@ -1123,10 +1267,11 @@
     },
     en: {
       app_title: 'E-Ink Weather', ok: 'OK', cancel: 'Cancel',
-      btn_cities: 'Cities', btn_refresh: 'Refresh', btn_settings: '⚙Settings',
+      btn_refresh: 'Refresh', btn_settings: '⚙Settings',
+      hero_high: 'H', hero_low: 'L',
       loading: 'Loading...', feels_lbl: 'Feels', rain_lbl: 'Rain',
-      modal_cities_title: 'Switch City', btn_close: 'Close',
-      btn_locate_now: '◎ Auto Locate', btn_goto_city_settings: 'Manage Cities & Postal Codes',
+      btn_close: 'Close',
+      btn_locate_now: '◎ Auto Locate',
       settings_title: '⚙ Settings', btn_done: 'Done',
       sec_lang_title: 'Language', sec_lang_sub: 'UI Language', lang_sys: 'System Default',
       sec_source_title: 'Data Source', sec_source_sub: 'Weather Provider',
@@ -1134,10 +1279,15 @@
       cwa_key_lbl: 'CWA API Key:', cwa_key_ph: 'Paste CWA-xxxxxxxx-... key',
       btn_save_key: 'Save Key', btn_load_file: 'Load from File',
       sec_mode_title: 'Power & Refresh', sec_mode_sub: 'Display & Battery',
-      sub_mode: 'Power Mode', mode_standby_title: 'Long Standby', mode_standby_desc: 'Allow Deep Doze, auto-refresh on wake',
-      mode_signage_title: 'Desk Signage', mode_signage_desc: 'Keep screen on for plugged-in display',
+      sub_mode: 'Screen & Power', keep_screen_title: 'Keep Screen On',
+      keep_screen_desc: 'Prevent auto-lock while staying in this app, ideal for plugged-in desk display (Off = normal sleep)',
+      btn_copy_path: 'Copy Path', btn_apply: 'Apply', btn_default: 'Default',
+      lockpath_ph: 'Custom folder or .png path (blank = default)',
+      copied_msg: 'Path copied', prev_alert: 'Prev', next_alert: 'Next', alert_reopen: '▲ Alert({n})',
       sub_interval: 'Refresh Interval', btn_manual_only: 'Manual Only', unit_hours: 'hr',
-      sub_disp_cache: 'Display, Lockscreen & Cache', lbl_dark_mode: 'Dark Mode', lbl_lockscreen: 'Lockscreen Sync',
+      sub_disp_cache: 'Display, Lockscreen & Cache', lbl_dark_mode: 'Dark Mode',
+      lbl_lockscreen: 'Sync Weather Screenshot', lbl_lockscreen_desc: 'Save an image for your e-reader’s sleep screen',
+      lockpath_label: 'Save location: ', lockpath_copy: 'Copy',
       lbl_cache: 'Offline Cache', btn_clear: 'Clear',
       doze_note: 'In Long Standby, Android Deep Doze may defer background jobs to save battery; data refreshes automatically on unlock/reconnect once cooldown passes.',
       sec_layout_title: 'Layout Sections', sec_layout_sub: 'Order & Visibility',
@@ -1155,14 +1305,12 @@
       attr_ncdr_t: 'NCDR Taiwan', attr_ncdr_d: 'Public Disaster Alerts',
       attr_missing: 'Missing fields display "—".',
       hourly_title: 'Hourly', daily_title_prefix: '', daily_title_suffix: '-Day Forecast (Hi / Lo)',
-      d3: '3D', d5: '5D', d7: '7D', today: 'Today',
       weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
       updated_suffix: 'Updated', offline_tag: ' (Cached)',
       m_humidity: 'Humidity', m_dew: 'Dew Pt', m_wind: 'Wind', m_rainToday: 'Rain Today',
       m_aqi: 'AQI', m_uv: 'UV', m_sunrise: 'Sunrise', m_sunset: 'Sunset',
       on_short: 'ON', off_short: 'OFF', on_long: 'ON', off_long: 'OFF',
       in_use: '● Active', btn_switch: 'Use', btn_del: 'Delete', btn_open: 'Open',
-      cur_tag: ' (Current)', btn_select: 'Select',
       no_links: 'No custom links', confirm_del: 'Delete "{name}"?', confirm_del_btn: 'Delete',
       min_one_city: 'Keep at least one city', need_title_url: 'Please enter both title and URL',
       cooldown_msg: 'Cooldown: wait {m}m (< 45m)',
@@ -1271,7 +1419,7 @@
     if (window.AndroidBridge && window.AndroidBridge.getConfigJson) {
       try { return JSON.parse(window.AndroidBridge.getConfigJson()); } catch (e) {}
     }
-    return { source: 'openmeteo', cwaKey: '', refreshHours: 1.5, mode: 'standby', autoLockscreen: false, autoLocateOnLaunch: false, dailyDays: 5, activeCityId: 'tp_daan', cities: [], sections: [] };
+    return { source: 'openmeteo', cwaKey: '', refreshHours: 1.5, mode: 'standby', autoLockscreen: false, autoLocateOnLaunch: false, activeCityId: 'tp_daan', cities: [], sections: [] };
   }
 
   function saveNativeConfig() {
@@ -1363,7 +1511,7 @@
       renderWeather(weatherData, false);
       if (force) {
         showStatus(t('cooldown_msg', { m: remMin }));
-        setTimeout(() => showStatus(''), 3000);
+        setTimeout(() => showStatus(''), 1200);
       } else {
         showStatus('');
       }
@@ -1383,7 +1531,54 @@
     }
   }
 
+  let alertIdx = 0;
+
+  function cleanAlertText(str) {
+    return String(str || '')
+      .replace(/^NCDR\s*民生示警[\s·、:：-]*/i, '')
+      .replace(/^中央氣象署\s*/i, '')
+      .replace(/\bW-C\d{4}-\d{3}\b[\s·、:：-]*/gi, '')
+      .replace(/^CWA\s*/i, '')
+      .trim();
+  }
+
+  function getAlertBatchSig(alerts, cityId) {
+    if (!alerts || !alerts.length) return '';
+    return (cityId || '') + '::' + alerts.map(a => (a.title || '') + '|' + (a.timeRange || a.desc || '')).join(';;');
+  }
+
+  function openAlertDetailModal(idx) {
+    const alerts = (weatherData && weatherData.alerts) || [];
+    if (!alerts.length) return;
+    if (idx !== undefined) alertIdx = idx;
+    if (alertIdx < 0) alertIdx = alerts.length - 1;
+    if (alertIdx >= alerts.length) alertIdx = 0;
+    const a = alerts[alertIdx];
+    const titleEl = document.getElementById('ad-title');
+    const metaEl = document.getElementById('ad-meta');
+    const bodyEl = document.getElementById('ad-body');
+    const navEl = document.getElementById('ad-nav');
+    if (titleEl) titleEl.textContent = '▲ ' + cleanAlertText(a.title || '');
+    const src = cleanAlertText(a.source || '') || (a.source || '示警');
+    const tr = a.timeRange ? (' · ' + a.timeRange) : '';
+    if (metaEl) metaEl.textContent = src + tr;
+    if (bodyEl) bodyEl.textContent = a.fullDesc || cleanAlertText(a.desc || '') || cleanAlertText(a.title || '');
+    if (navEl) {
+      if (alerts.length > 1) {
+        navEl.style.display = 'flex';
+        document.getElementById('btn-ad-prev').textContent = t('prev_alert');
+        document.getElementById('btn-ad-next').textContent = t('next_alert');
+        document.getElementById('ad-page-lbl').textContent = `${alertIdx + 1}/${alerts.length}`;
+      } else {
+        navEl.style.display = 'none';
+      }
+    }
+    document.getElementById('modal-alert-detail').classList.add('open');
+  }
+
   function switchCityAndLoad() {
+    localStorage.removeItem('dismissed_alert_sig');
+    alertIdx = 0;
     const cached = loadNativeCachedWeather();
     if (cached) {
       weatherData = cached;
@@ -1401,6 +1596,10 @@
     }
   };
   window.__onAppResume = function() {
+    updateForecastClock();
+    if (document.getElementById('modal-settings').classList.contains('open')) {
+      renderSettingsUI();
+    }
     if (window.AndroidBridge && window.AndroidBridge.isCacheStale && window.AndroidBridge.isCacheStale(true)) {
       requestRefresh(true);
     }
@@ -1411,9 +1610,8 @@
     }
   };
 
-  function formatDayParts(dateStr, idx) {
+  function formatDayParts(dateStr) {
     const dayNum = (dateStr && dateStr.length >= 10) ? dateStr.slice(8, 10) : '--';
-    if (idx === 0) return { wk: t('today'), dt: dayNum };
     const d = new Date(dateStr + 'T00:00:00');
     const days = t('weekdays');
     return { wk: (Array.isArray(days) ? days[d.getDay()] : '--') || '--', dt: dayNum };
@@ -1428,39 +1626,142 @@
     return (u === '%' ? Math.round(num) : popVal) + u;
   }
 
+  function forecastDateFormatter(zone) {
+    const fields = { year: 'numeric', month: '2-digit', day: '2-digit' };
+    try {
+      return new Intl.DateTimeFormat('en-CA', { ...fields, timeZone: zone });
+    } catch (e) {
+      return new Intl.DateTimeFormat('en-CA', fields);
+    }
+  }
+
+  function forecastDateKey(formatter, time) {
+    const fields = Object.fromEntries(formatter.formatToParts(time).map(({ type, value }) => [type, value]));
+    return `${fields.year}-${fields.month}-${fields.day}`;
+  }
+
+  function remainingRainMax(periods, now, today, formatter) {
+    let highest = null;
+    for (const period of periods || []) {
+      if (!period || !Number.isFinite(period.start) || !Number.isFinite(period.end) ||
+          !Number.isFinite(period.pop) || period.pop < 0 || period.pop > 100 ||
+          period.start >= period.end || period.end <= now ||
+          forecastDateKey(formatter, period.start) > today) continue;
+      highest = highest === null ? period.pop : Math.max(highest, period.pop);
+    }
+    return highest;
+  }
+
+  let renderedForecastDate;
+  let renderedForecastOffline;
+
+  function updateHeroRain(data, now, today, formatter) {
+    const rain = (data.popUnit || '%') === '%' ? remainingRainMax(data.rainPeriods, now, today, formatter) : null;
+    const text = rain === null ? '—' : Math.round(rain) + '%';
+    const rainView = document.getElementById('ui-pop');
+    if (rainView.textContent !== text) rainView.textContent = text;
+  }
+
+  function updateForecastClock() {
+    if (!weatherData || document.hidden) return;
+    const now = Date.now();
+    const formatter = forecastDateFormatter(weatherData.forecastZone);
+    const today = forecastDateKey(formatter, now);
+    if (renderedForecastDate !== today) {
+      renderWeather(weatherData, renderedForecastOffline);
+    } else {
+      updateHeroRain(weatherData, now, today, formatter);
+    }
+  }
+
+  setInterval(updateForecastClock, 60_000);
+
   function renderWeather(data, isOffline) {
     applyI18nToDom();
     if (!data) return;
     const city = getActiveCity();
     const c = data.current || {};
     const popUnit = data.popUnit || '%';
+    const now = Date.now();
+    const dateFormatter = forecastDateFormatter(data.forecastZone);
+    const todayKey = forecastDateKey(dateFormatter, now);
+    renderedForecastDate = todayKey;
+    renderedForecastOffline = isOffline;
+    const daily = data.daily || [];
+    const today = daily.find(d => d && d.date === todayKey) || {};
+    const tempLabel = value => value == null || value === '' || value === '—' ? '—' : value + '°';
     document.getElementById('ui-city').textContent = city.name;
     document.getElementById('ui-hero-icon').innerHTML = getWeatherSvg(c.icon || 'cloud');
-    document.getElementById('ui-temp').textContent = (c.temp || '—') + '°';
     document.getElementById('ui-cond').textContent = trWeather(c.cond || '—');
-    document.getElementById('ui-feels').textContent = (c.feels || '—') + '°';
-    document.getElementById('ui-pop').textContent = formatPopDisplay(c.pop, c.icon, popUnit);
+    document.getElementById('ui-temp').textContent = tempLabel(c.temp);
+    document.getElementById('ui-hero-high').textContent = tempLabel(today.max);
+    document.getElementById('ui-hero-low').textContent = tempLabel(today.min);
+    document.getElementById('ui-feels').textContent = tempLabel(c.feels);
+    updateHeroRain(data, now, todayKey, dateFormatter);
     const dt = new Date(data.updatedAt || Date.now());
     const hh = String(dt.getHours()).padStart(2, '0');
     const mm = String(dt.getMinutes()).padStart(2, '0');
-    const srcText = trWeather(data.sourceName || data.attribution || 'Open-Meteo');
-    document.getElementById('ui-source-label').textContent = `${srcText} · ${hh}:${mm} ${t('updated_suffix')}${isOffline ? t('offline_tag') : ''}`;
-    document.getElementById('ui-updated-at').textContent = '';
+    const source = data.sourceName || data.attribution || 'Open-Meteo';
+    document.getElementById('ui-source-label').textContent = /^CWA(?:\s|$)/i.test(source) ? 'CWA' : trWeather(source);
+    document.getElementById('ui-updated-at').textContent = `• ${hh}:${mm} ${t('updated_suffix')}${isOffline ? t('offline_tag') : ''}`;
 
     const container = document.getElementById('sections-container');
     container.innerHTML = '';
 
+    const alertsAll = data.alerts || [];
+    const curSig = getAlertBatchSig(alertsAll, city.id);
+    const dismissedSig = localStorage.getItem('dismissed_alert_sig') || '';
+    const isDismissed = alertsAll.length > 0 && dismissedSig === curSig;
+    const reopenBtn = document.getElementById('btn-alert-reopen');
+    if (reopenBtn) {
+      if (isDismissed) {
+        reopenBtn.style.display = 'inline-block';
+        reopenBtn.textContent = t('alert_reopen', { n: alertsAll.length });
+        reopenBtn.onclick = () => openAlertDetailModal(0);
+      } else {
+        reopenBtn.style.display = 'none';
+      }
+    }
+
     (config.sections || []).forEach(sec => {
       if (!sec.enabled) return;
       if (sec.id === 'alert') {
-        const alerts = data.alerts || [];
-        if (alerts.length === 0) return;
+        if (alertsAll.length === 0 || isDismissed) return;
+        if (alertIdx >= alertsAll.length || alertIdx < 0) alertIdx = 0;
+        const curA = alertsAll[alertIdx];
+        const cleanT = cleanAlertText(curA.title);
+        const cleanD = cleanAlertText(curA.desc);
+        const summaryPart = (cleanD && cleanD !== cleanT) ? ` · ${cleanD}` : '';
         const box = document.createElement('div');
         box.className = 'alert-box visible';
-        const first = alerts[0];
-        const extra = alerts.length > 1 ? `（共 ${alerts.length} 則）` : '';
-        box.innerHTML = `<div class="alert-head-row"><div class="alert-head">▲ ${first.title}${extra}</div><div class="alert-src">${first.source || '示警'}</div></div><div class="alert-body">${alerts.map(a => a.desc).join('<br>')}</div>`;
+        const pagerHtml = alertsAll.length > 1
+          ? `<div class="btn-group">
+               <button id="btn-alert-prev">&lt;</button>
+               <button id="alert-page-lbl">${alertIdx + 1}/${alertsAll.length}</button>
+               <button id="btn-alert-next">&gt;</button>
+             </div>`
+          : '';
+        box.innerHTML = `
+          <div class="alert-line-text" id="alert-line-open"><span class="alert-line-title">▲ ${escapeHtml(cleanT)}</span>${escapeHtml(summaryPart)}</div>
+          <div class="alert-controls">
+            ${pagerHtml}
+            <button class="alert-close-btn" id="btn-alert-close" aria-label="Close">✕</button>
+          </div>
+        `;
         container.appendChild(box);
+        const openEl = box.querySelector('#alert-line-open');
+        if (openEl) openEl.onclick = () => openAlertDetailModal(alertIdx);
+        const pBtn = box.querySelector('#btn-alert-prev');
+        const nBtn = box.querySelector('#btn-alert-next');
+        const pgLbl = box.querySelector('#alert-page-lbl');
+        if (pBtn) pBtn.onclick = () => { alertIdx = (alertIdx - 1 + alertsAll.length) % alertsAll.length; renderWeather(data, isOffline); };
+        if (nBtn) nBtn.onclick = () => { alertIdx = (alertIdx + 1) % alertsAll.length; renderWeather(data, isOffline); };
+        if (pgLbl) pgLbl.onclick = () => openAlertDetailModal(alertIdx);
+        const cBtn = box.querySelector('#btn-alert-close');
+        if (cBtn) cBtn.onclick = () => {
+          localStorage.setItem('dismissed_alert_sig', curSig);
+          renderWeather(data, isOffline);
+        };
       } else if (sec.id === 'hourly') {
         const box = document.createElement('div');
         box.className = 'section section-hourly';
@@ -1486,24 +1787,19 @@
       } else if (sec.id === 'daily') {
         const box = document.createElement('div');
         box.className = 'section section-daily';
-        const daysCount = config.dailyDays || 7;
-        const slice = (data.daily || []).slice(0, daysCount);
+        const slice = daily.filter(d => d && d.date > todayKey);
+        if (!slice.length) return;
         const gMin = slice.length ? Math.min(...slice.map(d => d.min)) : 0;
         const gMax = slice.length ? Math.max(...slice.map(d => d.max)) : 40;
         const span = Math.max(1, gMax - gMin);
 
         box.innerHTML = `
           <div class="section-head">
-            <div class="section-title">${t('daily_title_prefix')}${slice.length || daysCount}${t('daily_title_suffix')}</div>
-            <div class="btn-group day-tabs">
-              <button class="${daysCount === 3 ? 'active' : ''}" data-days="3">${t('d3')}</button>
-              <button class="${daysCount === 5 ? 'active' : ''}" data-days="5">${t('d5')}</button>
-              <button class="${daysCount === 7 ? 'active' : ''}" data-days="7">${t('d7')}</button>
-            </div>
+            <div class="section-title">${t('daily_title_prefix')}${slice.length}${t('daily_title_suffix')}</div>
           </div>
           <div class="daily-cols" style="grid-template-columns:repeat(${Math.max(1, slice.length)}, 1fr);">
-            ${slice.map((d, i) => {
-              const parts = formatDayParts(d.date, i);
+            ${slice.map(d => {
+              const parts = formatDayParts(d.date);
               const topPct = ((gMax - d.max) / span) * 100;
               const heightPct = Math.max(12, ((d.max - d.min) / span) * 100);
               const clampedHeight = Math.min(100 - topPct, heightPct);
@@ -1525,13 +1821,6 @@
             }).join('')}
           </div>
         `;
-        box.querySelectorAll('.day-tabs button').forEach(b => {
-          b.onclick = () => {
-            config.dailyDays = parseInt(b.dataset.days, 10);
-            saveNativeConfig();
-            renderWeather(data, isOffline);
-          };
-        });
         container.appendChild(box);
       } else if (sec.id === 'metrics') {
         const items = (config.metricItems || []).filter(m => m.enabled);
@@ -1633,39 +1922,6 @@
 
   // City Sorting by County
   const COUNTY_ORDER = ['臺北市', '新北市', '基隆市', '桃園市', '新竹市', '新竹縣', '宜蘭縣', '苗栗縣', '臺中市', '彰化縣', '南投縣', '雲林縣', '嘉義市', '嘉義縣', '臺南市', '高雄市', '屏東縣', '臺東縣', '花蓮縣', '澎湖縣', '金門縣', '連江縣'];
-  function sortCitiesByCounty(cities) {
-    return [...(cities || [])].sort((a, b) => {
-      const ia = COUNTY_ORDER.indexOf(a.cwaCounty || a.name);
-      const ib = COUNTY_ORDER.indexOf(b.cwaCounty || b.name);
-      const ra = ia === -1 ? 999 : ia;
-      const rb = ib === -1 ? 999 : ib;
-      if (ra !== rb) return ra - rb;
-      return (a.name || '').localeCompare(b.name || '', 'zh-Hant');
-    });
-  }
-
-  function openCitiesModal() {
-    applyI18nToDom();
-    const list = document.getElementById('quick-city-list');
-    const sorted = sortCitiesByCounty(config.cities);
-    list.innerHTML = sorted.map(c => `
-      <div class="list-item">
-        <div class="list-item-name">${c.name}${c.id === config.activeCityId ? t('cur_tag') : ''}</div>
-        <button data-cid="${c.id}" class="${c.id === config.activeCityId ? 'active' : ''}">${t('btn_select')}</button>
-      </div>
-    `).join('');
-    list.querySelectorAll('button').forEach(b => {
-      b.onclick = () => {
-        config.activeCityId = b.dataset.cid;
-        hourlyPage = 1;
-        saveNativeConfig();
-        closeAllModals();
-        switchCityAndLoad();
-      };
-    });
-    document.getElementById('modal-cities').classList.add('open');
-  }
-
   // Load 368 Townships JSON via AndroidBridge (avoid fetch file:// restriction)
   async function ensureTownshipsLoaded() {
     if (twTownships && twTownships.townships && twTownships.townships.length > 0) return twTownships;
@@ -1792,14 +2048,18 @@
       document.getElementById('cwa-file-path-note').textContent = '檔案路徑：' + window.AndroidBridge.getCwaKeyFilePath();
     }
 
-    document.getElementById('mode-standby').classList.toggle('selected', config.mode !== 'signage');
-    document.getElementById('mode-signage').classList.toggle('selected', config.mode === 'signage');
+    renderToggle('tog-keep-screen', 'lbl-keep-screen', config.mode === 'signage', t('on_short'), t('off_short'));
     document.getElementById('btn-interval-manual').classList.toggle('selected', Number(config.refreshHours) === 0);
     document.getElementById('input-interval-hours').value = config.refreshHours;
 
     renderToggle('tog-dark-mode', 'lbl-dark-mode', !!config.darkMode, t('on_short'), t('off_short'));
     renderToggle('tog-auto-lockscreen', 'lbl-auto-lockscreen', !!config.autoLockscreen, t('on_short'), t('off_short'));
     renderToggle('tog-auto-locate', 'lbl-auto-locate', !!config.autoLocateOnLaunch, t('on_short'), t('off_short'));
+
+    const lpDesc = document.getElementById('lockscreen-path-desc');
+    const lpInput = document.getElementById('input-lockscreen-path');
+    if (lpDesc) lpDesc.textContent = visibleLockscreenPath();
+    if (lpInput) lpInput.value = config.lockscreenPath || '';
 
     const cnt = (window.AndroidBridge && window.AndroidBridge.getCacheCount) ? window.AndroidBridge.getCacheCount() : 0;
     document.getElementById('cache-info-note').textContent = getEffectiveLang() === 'en' ? `${cnt} cached entries` : `目前 ${cnt} 筆（原生統一快取）`;
@@ -1967,8 +2227,8 @@
   }
 
   function closeAllModals() {
-    document.getElementById('modal-cities').classList.remove('open');
     document.getElementById('modal-settings').classList.remove('open');
+    document.getElementById('modal-alert-detail').classList.remove('open');
   }
 
   window.__handleBack = function() {
@@ -1976,8 +2236,11 @@
       document.getElementById('modal-notice').classList.remove('open');
       return true;
     }
-    if (document.getElementById('modal-cities').classList.contains('open') ||
-        document.getElementById('modal-settings').classList.contains('open')) {
+    if (document.getElementById('modal-alert-detail').classList.contains('open')) {
+      document.getElementById('modal-alert-detail').classList.remove('open');
+      return true;
+    }
+    if (document.getElementById('modal-settings').classList.contains('open')) {
       closeAllModals();
       return true;
     }
@@ -2053,9 +2316,28 @@
 
   window.__onLockscreenSynced = function(ok, msg) {
     if (ok) {
-      showNotice('已立即同步輸出並設為鎖屏桌布！\n' + msg);
+      const cleanPath = String(msg || '').replace(' (fallback)', '');
+      const isFallback = String(msg || '').includes('(fallback)');
+      const isEn = getEffectiveLang() === 'en';
+      const txt = isEn
+        ? `Saved lockscreen image to:\n${cleanPath}${isFallback ? '\n(Custom path not writable, used default)' : ''}`
+        : `已存檔並設為鎖屏桌布！\n存檔位置：\n${cleanPath}${isFallback ? '\n（自訂路徑無寫入權限，已改存預設位置）' : ''}`;
+      showNotice(txt, [
+        {
+          label: t('btn_copy_path'),
+          onClick: () => {
+            if (window.AndroidBridge && window.AndroidBridge.copyText) {
+              window.AndroidBridge.copyText(cleanPath);
+              showStatus(t('copied_msg'));
+              setTimeout(() => showStatus(''), 1200);
+            }
+          }
+        },
+        { label: t('ok') }
+      ]);
+      renderSettingsUI();
     } else {
-      showNotice('鎖屏同步失敗：' + msg);
+      showNotice((getEffectiveLang() === 'en' ? 'Lockscreen sync failed: ' : '鎖屏同步失敗：') + msg);
     }
   };
 
@@ -2107,8 +2389,24 @@
   };
 
   // Bindings
-  document.getElementById('btn-cities').onclick = openCitiesModal;
-  document.getElementById('btn-close-cities').onclick = closeAllModals;
+  let showDashboardNavigation = false;
+  const dashboardModals = document.querySelectorAll('.modal, .notice-overlay');
+  function syncDashboardNavigation() {
+    const modalOpen = Array.from(dashboardModals).some(modal => modal.classList.contains('open'));
+    if (window.AndroidBridge && window.AndroidBridge.setDashboardNavigationVisible) {
+      window.AndroidBridge.setDashboardNavigationVisible(modalOpen || showDashboardNavigation);
+    }
+  }
+  const dashboardModalWatcher = new MutationObserver(syncDashboardNavigation);
+  dashboardModals.forEach(modal => dashboardModalWatcher.observe(modal, { attributes: true, attributeFilter: ['class'] }));
+  document.querySelector('.app').addEventListener('click', event => {
+    if (event.target.closest('button, a, input, select, textarea, [role="button"], .alert-box')) return;
+    if (Array.from(dashboardModals).some(modal => modal.classList.contains('open'))) return;
+    showDashboardNavigation = !showDashboardNavigation;
+    syncDashboardNavigation();
+  });
+  syncDashboardNavigation();
+
   document.getElementById('btn-locate-now').onclick = () => {
     closeAllModals();
     showStatus('定位目前位置中...');
@@ -2116,11 +2414,15 @@
       window.AndroidBridge.locateCurrentCity();
     }
   };
-  document.getElementById('btn-goto-city-settings').onclick = () => {
+  document.getElementById('btn-refresh').onclick = () => {
     closeAllModals();
-    openSettingsModal();
+    if (citySwitchedInSettings) {
+      citySwitchedInSettings = false;
+      switchCityAndLoad();
+    } else {
+      requestRefresh(true);
+    }
   };
-  document.getElementById('btn-refresh').onclick = () => requestRefresh(true);
   document.getElementById('btn-settings').onclick = openSettingsModal;
   document.getElementById('btn-close-settings').onclick = () => {
     closeAllModals();
@@ -2142,7 +2444,9 @@
   document.getElementById('src-cwa').onclick = () => { config.source = 'cwa'; citySwitchedInSettings = false; saveNativeConfig(); renderSettingsUI(); };
   if (window.AndroidBridge && window.AndroidBridge.getAppVersion) {
     const vEl = document.getElementById('app-ver-sub');
-    if (vEl) vEl.textContent = 'v' + window.AndroidBridge.getAppVersion();
+    if (vEl) {
+      vEl.textContent = 'v' + window.AndroidBridge.getAppVersion();
+    }
   }
   const btnUpd = document.getElementById('btn-check-update');
   if (btnUpd) {
@@ -2174,8 +2478,45 @@
     }
   };
 
-  document.getElementById('mode-standby').onclick = () => { config.mode = 'standby'; saveNativeConfig(); renderSettingsUI(); };
-  document.getElementById('mode-signage').onclick = () => { config.mode = 'signage'; saveNativeConfig(); renderSettingsUI(); };
+  document.getElementById('btn-keep-screen').onclick = () => {
+    config.mode = (config.mode === 'signage') ? 'standby' : 'signage';
+    saveNativeConfig();
+    renderSettingsUI();
+  };
+
+  function visibleLockscreenPath() {
+    const custom = String(config.lockscreenPath || '').trim();
+    if (!custom) return 'Pictures/EinkWeather/lockscreen_weather.png';
+    if (window.AndroidBridge && window.AndroidBridge.getLockscreenPath) {
+      return window.AndroidBridge.getLockscreenPath() || custom;
+    }
+    return custom;
+  }
+
+  document.getElementById('btn-copy-lockpath').onclick = () => {
+    if (window.AndroidBridge && window.AndroidBridge.copyText) {
+      const p = visibleLockscreenPath();
+      window.AndroidBridge.copyText(p);
+      showNotice((getEffectiveLang() === 'en' ? 'Copied path:\n' : '已複製存檔位置：\n') + p);
+    }
+  };
+  document.getElementById('btn-save-lockpath').onclick = () => {
+    const inp = document.getElementById('input-lockscreen-path');
+    config.lockscreenPath = inp ? inp.value.trim() : '';
+    saveNativeConfig();
+    renderSettingsUI();
+    showNotice(getEffectiveLang() === 'en' ? 'Updated lockscreen save path' : '已更新鎖屏圖檔存檔位置');
+  };
+  document.getElementById('btn-reset-lockpath').onclick = () => {
+    config.lockscreenPath = '';
+    saveNativeConfig();
+    renderSettingsUI();
+    showNotice(getEffectiveLang() === 'en' ? 'Restored default save path' : '已恢復預設存檔位置');
+  };
+
+  document.getElementById('btn-ad-prev').onclick = () => openAlertDetailModal(alertIdx - 1);
+  document.getElementById('btn-ad-next').onclick = () => openAlertDetailModal(alertIdx + 1);
+  document.getElementById('btn-ad-close').onclick = () => document.getElementById('modal-alert-detail').classList.remove('open');
 
   document.getElementById('btn-interval-manual').onclick = () => { config.refreshHours = 0; saveNativeConfig(); renderSettingsUI(); };
   document.getElementById('btn-interval-minus').onclick = () => {
