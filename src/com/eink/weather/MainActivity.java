@@ -12,6 +12,7 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.ConnectivityManager;
 import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -113,13 +114,33 @@ public class MainActivity extends Activity {
             ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
             if (cm != null) {
                 networkCallback = new ConnectivityManager.NetworkCallback() {
-                    @Override
-                    public void onAvailable(Network network) {
-                        if (webView != null) {
+                    private boolean wasValidated = false;
+
+                    private void notifyIfValidated(NetworkCapabilities caps) {
+                        boolean validated = caps != null
+                            && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                            && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+                        if (validated && !wasValidated && webView != null) {
                             webView.post(() -> webView.evaluateJavascript(
                                 "window.__onNetworkAvailable && window.__onNetworkAvailable()", null
                             ));
                         }
+                        wasValidated = validated;
+                    }
+
+                    @Override
+                    public void onAvailable(Network network) {
+                        notifyIfValidated(cm.getNetworkCapabilities(network));
+                    }
+
+                    @Override
+                    public void onCapabilitiesChanged(Network network, NetworkCapabilities networkCapabilities) {
+                        notifyIfValidated(networkCapabilities);
+                    }
+
+                    @Override
+                    public void onLost(Network network) {
+                        wasValidated = false;
                     }
                 };
                 cm.registerDefaultNetworkCallback(networkCallback);

@@ -1,6 +1,6 @@
 {
-  "versionCode": 8,
-  "versionName": "1.2.4",
+  "versionCode": 9,
+  "versionName": "1.2.5",
   "apkUrl": "https://github.com/ahong717/Eink-weather/raw/main/EinkWeather.apk",
-  "notes": "v1.2.4：天氣警報改用中央氣象署經民生示警平台發布的資料，依首頁地點篩選。使用 App 時每 10 分鐘查詢，回到 App 若已到期就補查；工程頁可查看警報來源、時間與查詢結果。"
+  "notes": "v1.2.5：修正 Wi-Fi 長時間斷線重連後，畫面停在離線快取未自動補抓的問題；改為等待網路驗證完成 (NET_CAPABILITY_VALIDATED) 後通知，並在解鎖、回前景或連網恢復時若處於離線快取狀態且無冷卻限制即自動重試。"
 }

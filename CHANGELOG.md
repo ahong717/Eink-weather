@@ -1,5 +1,16 @@
 # Eink Weather 變更紀錄
 
+## v1.2.5（build 9）— 2026-12-10
+
+### 為什麼改
+
+Wi-Fi 長時間斷線後重新連回時，Android 會在網路尚未通過外網驗證前先觸發 `onAvailable`，導致首次抓資料失敗並停在離線快取畫面；且後續解鎖或回到前景時，若尚未達 `isCacheStale(true)` 門檻，不會自動補抓。
+
+### 改了什麼
+
+- `MainActivity.java`：`networkCallback` 改為檢查 `NET_CAPABILITY_INTERNET` 與 `NET_CAPABILITY_VALIDATED`（含 `onCapabilitiesChanged` 與 `onLost`），僅在網路真正通過驗證時通知前端。
+- `index.html`：新增 `fetchingWeatherKey` 避免重複請求，並新增 `shouldAutoRetryRefresh()`，於解鎖、回前景或連網恢復時，若目前處於離線快取狀態 (`renderedForecastOffline`) 且冷卻已歸零即自動重試。
+
 ## v1.2.4（build 8）— 2026-12-09
 
 ### 為什麼改

@@ -1530,7 +1530,10 @@
     }
   }
 
+  let fetchingWeatherKey = '';
+
   window.__onWeatherFetched = function(ok, data, err, requestedKey) {
+    if (requestedKey === fetchingWeatherKey) fetchingWeatherKey = '';
     if (requestedKey !== (config.source || 'openmeteo') + ':' + getActiveCity().id) return;
     if (ok && data) {
       weatherData = data;
@@ -1572,9 +1575,14 @@
         return;
       }
     }
+    const activeKey = (config.source || 'openmeteo') + ':' + getActiveCity().id;
+    if (fetchingWeatherKey === activeKey) return;
+    fetchingWeatherKey = activeKey;
     showStatus(t('updating_msg'));
     if (window.AndroidBridge && window.AndroidBridge.fetchWeatherAsync) {
       window.AndroidBridge.fetchWeatherAsync();
+    } else {
+      fetchingWeatherKey = '';
     }
   }
 
@@ -1665,10 +1673,24 @@
     requestRefresh(false);
   }
 
+  function shouldAutoRetryRefresh() {
+    if (!window.AndroidBridge) return false;
+    if (window.AndroidBridge.isCacheStale && window.AndroidBridge.isCacheStale(true)) {
+      return true;
+    }
+    if (renderedForecastOffline) {
+      const remMin = window.AndroidBridge.getRemainingCooldownMinutes
+        ? window.AndroidBridge.getRemainingCooldownMinutes()
+        : 0;
+      return remMin === 0;
+    }
+    return false;
+  }
+
   // Lifecycle hooks from MainActivity
   window.__onAppUnlock = function() {
     checkWeatherAlerts();
-    if (window.AndroidBridge && window.AndroidBridge.isCacheStale && window.AndroidBridge.isCacheStale(true)) {
+    if (shouldAutoRetryRefresh()) {
       requestRefresh(true);
     }
   };
@@ -1678,12 +1700,12 @@
     if (document.getElementById('modal-settings').classList.contains('open')) {
       renderSettingsUI();
     }
-    if (window.AndroidBridge && window.AndroidBridge.isCacheStale && window.AndroidBridge.isCacheStale(true)) {
+    if (shouldAutoRetryRefresh()) {
       requestRefresh(true);
     }
   };
   window.__onNetworkAvailable = function() {
-    if (window.AndroidBridge && window.AndroidBridge.isCacheStale && window.AndroidBridge.isCacheStale(true)) {
+    if (shouldAutoRetryRefresh()) {
       requestRefresh(true);
     }
   };
