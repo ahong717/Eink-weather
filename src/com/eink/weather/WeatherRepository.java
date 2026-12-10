@@ -104,6 +104,9 @@ public class WeatherRepository {
                 if (!cfg.has("lockscreenPath")) {
                     cfg.put("lockscreenPath", "");
                 }
+                if (!cfg.has("locationOnboarded")) {
+                    cfg.put("locationOnboarded", true);
+                }
                 if (cfg.has("einkScreenOffOverlay")) {
                     cfg.remove("einkScreenOffOverlay");
                 }
@@ -213,7 +216,8 @@ public class WeatherRepository {
             cfg.put("refreshHours", 1.5);
             cfg.put("mode", "standby"); // "standby" | "signage"
             cfg.put("autoLockscreen", false);
-            cfg.put("autoLocateOnLaunch", true);
+            cfg.put("autoLocateOnLaunch", false);
+            cfg.put("locationOnboarded", false);
             cfg.put("darkMode", false);
             cfg.put("dailyDays", 7);
             cfg.put("lang", "sys");

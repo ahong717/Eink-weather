@@ -1227,6 +1227,20 @@
   </div>
 </div>
 
+<!-- First-Launch Manual Location Onboarding Modal -->
+<div id="modal-location-onboard" class="notice-overlay">
+  <div class="notice-box" style="max-height:85vh;overflow-y:auto;">
+    <div class="notice-title" data-i18n="onboard_title">首次設定 · 自選位置</div>
+    <div class="notice-msg" data-i18n="onboard_desc" style="margin-bottom:10px;">預設使用自選位置，不用自動定位功能（不啟用 GPS 或 Wi-Fi 定位），且預設不儲存天氣截圖。</div>
+    <div style="display:flex;gap:6px;margin-bottom:8px;">
+      <input type="text" id="input-onboard-city-search" placeholder="輸入郵遞區號或城市(241,大安,東京)" data-i18n-ph="city_search_ph" style="border-radius:8px;flex:1;min-width:0;" />
+      <button id="btn-onboard-city-search" class="pill-btn" style="flex-shrink:0;" data-i18n="btn_search">搜尋</button>
+    </div>
+    <div id="onboard-city-results" style="margin-bottom:10px;"></div>
+    <button id="btn-onboard-keep-default" style="width:100%;" data-i18n="onboard_keep_default">維持預設位置</button>
+  </div>
+</div>
+
 <!-- Pure B&W Custom Alert Modal (replaces window.alert) -->
 <div id="modal-notice" class="notice-overlay">
   <div class="notice-box">
@@ -1304,6 +1318,11 @@
       cooldown_msg: '未達 45 分鐘不更新（剩餘 {m} 分鐘）',
       updating_msg: '更新天氣資料中...', locating_msg: '定位目前位置中...',
       checking_upd: '檢查 GitHub 最新版本中...',
+      onboard_title: '首次設定 · 自選位置',
+      onboard_desc: '預設使用自選位置，不用自動定位功能（不啟用 GPS 或 Wi-Fi 定位），且預設不儲存天氣截圖。',
+      onboard_keep_default: '使用預設（{city}）',
+      auto_locate_enabled_msg: '已開啟「開啟時自動定位」功能。\n\nApp 啟動時將使用 GPS 或 Wi-Fi 定位取得目前所在地的天氣（若系統位置未開啟，會再提示選擇定位方式）。',
+      btn_locate_immediately: '立即定位',
       sec_names: { alert: '警報橫幅（有警報才顯示）', hourly: '逐時預報', daily: '未來預報', metrics: '精簡指標方格' },
       metric_names: { humidity: '濕度 / 露點', wind: '風向 / 風速', rainToday: '今日雨量 (mm)', aqi: '空氣品質 (AQI)', uv: '紫外線 (UV)', sun: '日出 / 日沒' }
     },
@@ -1358,6 +1377,11 @@
       min_one_city: 'Keep at least one city', need_title_url: 'Please enter both title and URL',
       cooldown_msg: 'Cooldown: wait {m}m (< 45m)',
       updating_msg: 'Updating weather...', locating_msg: 'Locating...',
+      onboard_title: 'Initial Setup · Manual Location',
+      onboard_desc: 'Manual location is used by default. Auto-locate (GPS/Wi-Fi) and weather screenshot saving are disabled by default.',
+      onboard_keep_default: 'Use Default ({city})',
+      auto_locate_enabled_msg: 'Auto-locate on launch is now enabled.\n\nThe app will use GPS or Wi-Fi location at startup to fetch local weather.',
+      btn_locate_immediately: 'Locate Now',
       checking_upd: 'Checking GitHub releases...',
       sec_names: { alert: 'Alert Banner (When active)', hourly: 'Hourly Forecast', daily: 'Daily Forecast', metrics: 'Metrics Grid' },
       metric_names: { humidity: 'Humidity / Dew Pt', wind: 'Wind Dir / Speed', rainToday: 'Rain Today (mm)', aqi: 'Air Quality (AQI)', uv: 'UV Index', sun: 'Sunrise / Sunset' }
@@ -2378,6 +2402,10 @@
       document.getElementById('modal-notice').classList.remove('open');
       return true;
     }
+    if (document.getElementById('modal-location-onboard').classList.contains('open')) {
+      completeLocationOnboarding(false);
+      return true;
+    }
     if (document.getElementById('modal-alert-detail').classList.contains('open')) {
       document.getElementById('modal-alert-detail').classList.remove('open');
       return true;
@@ -2868,6 +2896,21 @@
     config.autoLocateOnLaunch = !config.autoLocateOnLaunch;
     saveNativeConfig();
     renderSettingsUI();
+    if (config.autoLocateOnLaunch) {
+      showNotice(t('auto_locate_enabled_msg'), [
+        {
+          label: t('btn_locate_immediately'),
+          onClick: () => {
+            closeAllModals();
+            showStatus(t('locating_msg'));
+            if (window.AndroidBridge && window.AndroidBridge.locateCurrentCity) {
+              window.AndroidBridge.locateCurrentCity();
+            }
+          }
+        },
+        { label: t('ok') }
+      ]);
+    }
   };
 
   document.getElementById('btn-clear-cache').onclick = () => {
@@ -2877,23 +2920,33 @@
     showNotice('已清除離線快取');
   };
 
-  document.getElementById('btn-city-search').onclick = async () => {
-    const qRaw = document.getElementById('input-city-search').value.trim();
-    const resBox = document.getElementById('city-search-results');
+  async function searchCityInto(qRaw, resBox, inputEl, onSelectTw, onSelectGlobal) {
     if (!qRaw) return;
-
     const twData = await ensureTownshipsLoaded();
     const twList = twData.townships || [];
 
     // 1. 3-digit Taiwan postal code
     if (/^\d{3,5}$/.test(qRaw)) {
       const zip3 = qRaw.slice(0, 3);
-      const found = twList.find(t => t.z === zip3);
-      if (found) {
-        addTwTownshipObj(found);
+      const zipMatches = twList.filter(t => t.z === zip3);
+      if (zipMatches.length === 1) {
+        onSelectTw(zipMatches[0], zip3);
         resBox.innerHTML = '';
-        document.getElementById('input-city-search').value = '';
-        showNotice(`已新增並切換：${found.c.replace('臺', '台')} ${found.d} (${zip3})`);
+        inputEl.value = '';
+      } else if (zipMatches.length > 1) {
+        resBox.innerHTML = zipMatches.map((t, idx) => `
+          <div class="list-item">
+            <div class="list-item-name">${t.c.replace('臺', '台')} ${t.d} (${t.z})</div>
+            <button data-twidx="${idx}">選擇</button>
+          </div>
+        `).join('');
+        resBox.querySelectorAll('button').forEach(b => {
+          b.onclick = () => {
+            onSelectTw(zipMatches[Number(b.dataset.twidx)], zip3);
+            resBox.innerHTML = '';
+            inputEl.value = '';
+          };
+        });
       } else {
         resBox.innerHTML = `<div class="small-note">查無台灣郵遞區號 ${zip3}</div>`;
       }
@@ -2915,9 +2968,9 @@
       `).join('');
       resBox.querySelectorAll('button').forEach(b => {
         b.onclick = () => {
-          addTwTownshipObj(twMatches[Number(b.dataset.twidx)]);
+          onSelectTw(twMatches[Number(b.dataset.twidx)], twMatches[Number(b.dataset.twidx)].z);
           resBox.innerHTML = '';
-          document.getElementById('input-city-search').value = '';
+          inputEl.value = '';
         };
       });
       return;
@@ -2949,33 +3002,86 @@
               if (d < bestDist) { bestDist = d; best = t; }
             }
             if (best && bestDist < 45) {
-              addTwTownshipObj(best);
+              onSelectTw(best, best.z);
               resBox.innerHTML = '';
-              document.getElementById('input-city-search').value = '';
+              inputEl.value = '';
               return;
             }
           }
-          const nc = {
-            id: 'c_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
-            name: item.name + (item.country ? ', ' + item.country : ''),
-            cwaCounty: '',
-            cwaDistrict: '',
-            lat: item.latitude,
-            lon: item.longitude
-          };
-          config.cities.push(nc);
-          config.activeCityId = nc.id;
-          hourlyPage = 1;
-          saveNativeConfig();
+          onSelectGlobal(item);
           resBox.innerHTML = '';
-          document.getElementById('input-city-search').value = '';
-          renderSettingsUI();
+          inputEl.value = '';
         };
       });
     } catch (e) {
       resBox.innerHTML = `<div class="small-note">搜尋失敗：${e.message}</div>`;
     }
-  };
+  }
+
+  function applyGlobalCityItem(item) {
+    const nc = {
+      id: 'c_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      name: item.name + (item.country ? ', ' + item.country : ''),
+      cwaCounty: '',
+      cwaDistrict: '',
+      lat: item.latitude,
+      lon: item.longitude
+    };
+    config.cities.push(nc);
+    config.activeCityId = nc.id;
+    hourlyPage = 1;
+    saveNativeConfig();
+    renderSettingsUI();
+  }
+
+  function completeLocationOnboarding(didSwitchCity) {
+    config.locationOnboarded = true;
+    saveNativeConfig();
+    document.getElementById('modal-location-onboard').classList.remove('open');
+    if (didSwitchCity) {
+      switchCityAndLoad();
+    } else {
+      requestRefresh(false);
+    }
+  }
+
+  const citySearchInput = document.getElementById('input-city-search');
+  const citySearchResults = document.getElementById('city-search-results');
+  const runSettingsCitySearch = () => searchCityInto(
+    citySearchInput.value.trim(),
+    citySearchResults,
+    citySearchInput,
+    (found, zip3) => {
+      addTwTownshipObj(found);
+      citySwitchedInSettings = true;
+      showNotice(`已新增並切換：${found.c.replace('臺', '台')} ${found.d} (${zip3})`);
+    },
+    (item) => {
+      applyGlobalCityItem(item);
+      citySwitchedInSettings = true;
+    }
+  );
+  document.getElementById('btn-city-search').onclick = runSettingsCitySearch;
+  citySearchInput.addEventListener('keydown', e => { if (e.key === 'Enter') runSettingsCitySearch(); });
+
+  const onboardSearchInput = document.getElementById('input-onboard-city-search');
+  const onboardSearchResults = document.getElementById('onboard-city-results');
+  const runOnboardCitySearch = () => searchCityInto(
+    onboardSearchInput.value.trim(),
+    onboardSearchResults,
+    onboardSearchInput,
+    (found) => {
+      addTwTownshipObj(found);
+      completeLocationOnboarding(true);
+    },
+    (item) => {
+      applyGlobalCityItem(item);
+      completeLocationOnboarding(true);
+    }
+  );
+  document.getElementById('btn-onboard-city-search').onclick = runOnboardCitySearch;
+  onboardSearchInput.addEventListener('keydown', e => { if (e.key === 'Enter') runOnboardCitySearch(); });
+  document.getElementById('btn-onboard-keep-default').onclick = () => completeLocationOnboarding(false);
 
   const btnAddLink = document.getElementById('btn-add-link');
   if (btnAddLink) {
@@ -3016,7 +3122,12 @@
   if (weatherData) {
     renderWeather(weatherData, false);
   }
-  if (config.autoLocateOnLaunch && window.AndroidBridge && window.AndroidBridge.locateCurrentCity) {
+  if (config.locationOnboarded === false) {
+    ensureTownshipsLoaded();
+    const keepBtn = document.getElementById('btn-onboard-keep-default');
+    if (keepBtn) keepBtn.textContent = t('onboard_keep_default', { city: getActiveCity().name });
+    document.getElementById('modal-location-onboard').classList.add('open');
+  } else if (config.autoLocateOnLaunch && window.AndroidBridge && window.AndroidBridge.locateCurrentCity) {
     window.AndroidBridge.locateCurrentCity();
   } else {
     requestRefresh(false);

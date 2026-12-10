@@ -1,5 +1,19 @@
 # Eink Weather 變更紀錄
 
+## v1.2.6（build 10）— 2026-12-10
+
+### 為什麼改
+
+新安裝 App 時預設不應強制啟用 GPS／Wi-Fi 自動定位或儲存鎖屏圖片，應改為預設使用自選位置與不存圖，並在安裝後第一次開啟時提供郵遞區號／城市搜尋提示框；當使用者於設定中主動開啟自動定位功能時，再跳出明確提示。
+
+### 改了什麼
+
+- `WeatherRepository.java`：`buildDefaultConfig` 將 `autoLocateOnLaunch` 預設改為 `false`、`autoLockscreen` 維持 `false`，並新增 `locationOnboarded: false` 標記（既有使用者升級自動補為 `true`）。
+- `index.html`：
+  - 新增首次設定提示框 (`#modal-location-onboard`)，說明預設使用自選位置、不用自動定位功能（不啟用 GPS 或 Wi-Fi 定位）且預設不儲存天氣截圖，並內建搜尋框支援輸入郵遞區號或城市名稱搜尋所在地位置。
+  - 抽出共用搜尋函式 `searchCityInto`，並支援同郵遞區號多行政區（如 `300`、`600`）列表選擇及 Enter 鍵觸發搜尋。
+  - 在設定切換開啟「開啟時自動定位」時跳出提示框說明將使用 GPS 或 Wi-Fi 定位，並提供「立即定位」或「確定」。
+
 ## v1.2.5（build 9）— 2026-12-10
 
 ### 為什麼改
