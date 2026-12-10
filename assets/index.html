@@ -387,6 +387,9 @@
     border-top: 3px solid var(--fg);
     padding-top: calc(.3rem - 3px);
   }
+  .hour-card.is-empty {
+    border-right: none;
+  }
   .hour-time {
     font-size: .94rem;
     font-weight: 400;
@@ -993,7 +996,8 @@
             <button id="btn-save-cwa-key" class="pill-btn" data-i18n="btn_save_key">儲存 Key</button>
             <button id="btn-load-cwa-file" class="pill-btn" data-i18n="btn_load_file">從手機檔案載入</button>
           </div>
-          <div class="small-note" id="cwa-file-path-note" style="word-break:break-all;">檔案路徑：/sdcard/Android/data/com.eink.weather/files/cwa_api_key.txt</div>
+          <div class="small-note" id="cwa-file-path-note" style="word-break:break-all;">檔案路徑：/sdcard/Android/data/com.eink.weather/files/api_keys.txt</div>
+          <div class="small-note" style="margin-top:4px;">註：主畫面、鎖屏與小工具的「降雨 %」皆統一顯示「今日剩餘時段最高降雨機率」。</div>
         </div>
       </div>
     </div>
@@ -1844,7 +1848,8 @@
         box.id = 'hourly-section';
         const future = data.futureHourly || [];
         const past = data.pastHourly || [];
-        const totalPages = Math.max(1, Math.ceil(future.length / 6));
+        const hourlyPages = paginateHourlyByDay(future, 6, 4);
+        const totalPages = Math.max(1, hourlyPages.length);
         if (hourlyPage > totalPages) hourlyPage = totalPages;
         if (hourlyPage < 0) hourlyPage = 1;
         box.innerHTML = `
@@ -1859,7 +1864,7 @@
           <div class="hourly-card"><div class="hourly-grid" id="hourly-grid"></div></div>
         `;
         container.appendChild(box);
-        bindAndRenderHourly(future, past, totalPages, popUnit);
+        bindAndRenderHourly(hourlyPages, past, totalPages, popUnit);
       } else if (sec.id === 'daily') {
         const box = document.createElement('div');
         box.className = 'section section-daily';
@@ -1925,7 +1930,42 @@
     });
   }
 
-  function bindAndRenderHourly(future, past, totalPages, popUnit) {
+  function paginateHourlyByDay(items, pageSize = 6, maxPages = 4) {
+    const pages = [];
+    let currentPage = [];
+    let currentDate = null;
+    for (const item of items || []) {
+      if (!item) continue;
+      const itemDate = item.date || '';
+      if (currentPage.length > 0 && itemDate && currentDate && itemDate !== currentDate) {
+        while (currentPage.length < pageSize) currentPage.push(null);
+        pages.push(currentPage);
+        if (pages.length >= maxPages) {
+          currentPage = [];
+          break;
+        }
+        currentPage = [];
+      }
+      if (itemDate) currentDate = itemDate;
+      currentPage.push(item);
+      if (currentPage.length === pageSize) {
+        pages.push(currentPage);
+        if (pages.length >= maxPages) {
+          currentPage = [];
+          break;
+        }
+        currentPage = [];
+        currentDate = null;
+      }
+    }
+    if (currentPage.length > 0 && pages.length < maxPages) {
+      while (currentPage.length < pageSize) currentPage.push(null);
+      pages.push(currentPage);
+    }
+    return pages;
+  }
+
+  function bindAndRenderHourly(hourlyPages, past, totalPages, popUnit) {
     const grid = document.getElementById('hourly-grid');
     const lbl = document.getElementById('hr-page-lbl');
     const prevBtn = document.getElementById('btn-hr-prev');
@@ -1936,15 +1976,18 @@
     function drawSlice() {
       const slice = hourlyPage === 0
         ? past.slice(0, 6)
-        : future.slice((hourlyPage - 1) * 6, hourlyPage * 6);
-      grid.innerHTML = slice.map(h => `
+        : (hourlyPages[hourlyPage - 1] || []);
+      grid.innerHTML = slice.map(h => {
+        if (!h) return '<div class="hour-card is-empty" aria-hidden="true"></div>';
+        return `
         <div class="hour-card ${h.isNow ? 'is-now' : ''}">
           <div class="hour-time">${h.time}</div>
           ${getWeatherSvg(h.icon)}
           <div class="hour-temp">${h.temp}°</div>
           <div class="hour-pop">${formatPopDisplay(h.pop, h.icon, popUnit)}</div>
         </div>
-      `).join('');
+      `;
+      }).join('');
       lbl.textContent = hourlyPage === 0 ? `0/${totalPages}` : `${hourlyPage}/${totalPages}`;
     }
 
@@ -2386,6 +2429,9 @@
       context.textContent = [
         label('首頁所選', 'Selected') + ' · ' + requested,
         label('資料地點', 'Cached location') + ' · ' + (fromCache || '—'),
+        ...(data.obsStation ? [label('觀測測站', 'Obs station') + ' · ' + data.obsStation + (data.obsTime ? ' (' + data.obsTime + ')' : '')] : []),
+        ...(data.issueTime ? [label('預報發布', 'Forecast issue') + ' · ' + data.issueTime] : []),
+        label('裝置抓取', 'Fetched at') + ' · ' + localTime(data.fetchedAt || data.updatedAt),
         label('快取寫入', 'Cache saved') + ' · ' + localTime(data.updatedAt)
       ].join('\n') + (renderedForecastOffline ? '\n' + label('首頁正在顯示離線快取', 'Dashboard is showing offline cache') : '');
       context.style.whiteSpace = 'pre-line';

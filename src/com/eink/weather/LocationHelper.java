@@ -60,7 +60,10 @@ public class LocationHelper {
             }
 
             Location best = null;
-            for (String p : new String[]{LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER, LocationManager.GPS_PROVIDER}) {
+            boolean hasGps = ctx.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LOCATION_GPS)
+                    && lm.isProviderEnabled(LocationManager.GPS_PROVIDER);
+            boolean hasNet = lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
+            for (String p : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER}) {
                 try {
                     if (lm.isProviderEnabled(p)) {
                         Location l = lm.getLastKnownLocation(p);
@@ -72,20 +75,15 @@ public class LocationHelper {
             }
 
             if (best != null && (System.currentTimeMillis() - best.getTime()) < 15 * 60000L) {
-                resolveCoordsToCity(ctx, best.getLatitude(), best.getLongitude(), "Wi-Fi 網路定位完成", cb);
+                String srcNote = LocationManager.GPS_PROVIDER.equals(best.getProvider()) ? "GPS 定位完成" : "Wi-Fi 網路定位完成";
+                resolveCoordsToCity(ctx, best.getLatitude(), best.getLongitude(), srcNote, cb);
                 return;
             }
 
-            String provider = null;
-            if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                provider = LocationManager.NETWORK_PROVIDER;
-            }
-
-            if (provider == null) {
+            if (!hasGps && !hasNet) {
                 if (best != null) {
                     resolveCoordsToCity(ctx, best.getLatitude(), best.getLongitude(), "Wi-Fi 網路定位完成", cb);
                 } else {
-                    // System network location provider is disabled/missing -> instant Wi-Fi IP fallback (<0.5s)
                     locateByIp(ctx, cb);
                 }
                 return;
@@ -93,31 +91,44 @@ public class LocationHelper {
 
             final Location fallback = best;
             final boolean[] done = {false};
+            final Location[] netCandidate = {null};
             final Handler handler = new Handler(Looper.getMainLooper());
             final LocationListener listener = new LocationListener() {
                 @Override
                 public void onLocationChanged(Location loc) {
-                    if (done[0]) return;
-                    done[0] = true;
-                    try { lm.removeUpdates(this); } catch (Exception ignored) {}
-                    resolveCoordsToCity(ctx, loc.getLatitude(), loc.getLongitude(), "Wi-Fi 網路定位完成", cb);
+                    if (done[0] || loc == null) return;
+                    if (LocationManager.GPS_PROVIDER.equals(loc.getProvider())) {
+                        done[0] = true;
+                        try { lm.removeUpdates(this); } catch (Exception ignored) {}
+                        resolveCoordsToCity(ctx, loc.getLatitude(), loc.getLongitude(), "GPS 定位完成", cb);
+                    } else {
+                        netCandidate[0] = loc;
+                        if (!hasGps) {
+                            done[0] = true;
+                            try { lm.removeUpdates(this); } catch (Exception ignored) {}
+                            resolveCoordsToCity(ctx, loc.getLatitude(), loc.getLongitude(), "Wi-Fi 網路定位完成", cb);
+                        }
+                    }
                 }
                 @Override public void onStatusChanged(String p, int s, Bundle b) {}
                 @Override public void onProviderEnabled(String p) {}
                 @Override public void onProviderDisabled(String p) {}
             };
 
-            lm.requestSingleUpdate(provider, listener, Looper.getMainLooper());
+            if (hasGps) lm.requestSingleUpdate(LocationManager.GPS_PROVIDER, listener, Looper.getMainLooper());
+            if (hasNet) lm.requestSingleUpdate(LocationManager.NETWORK_PROVIDER, listener, Looper.getMainLooper());
             handler.postDelayed(() -> {
                 if (done[0]) return;
                 done[0] = true;
                 try { lm.removeUpdates(listener); } catch (Exception ignored) {}
-                if (fallback != null) {
-                    resolveCoordsToCity(ctx, fallback.getLatitude(), fallback.getLongitude(), "Wi-Fi 網路定位完成", cb);
+                if (netCandidate[0] != null) {
+                    resolveCoordsToCity(ctx, netCandidate[0].getLatitude(), netCandidate[0].getLongitude(), "Wi-Fi 網路定位完成（GPS 逾時降級）", cb);
+                } else if (fallback != null) {
+                    resolveCoordsToCity(ctx, fallback.getLatitude(), fallback.getLongitude(), "快取定位完成", cb);
                 } else {
                     locateByIp(ctx, cb);
                 }
-            }, 5000);
+            }, hasGps ? 10000 : 5000);
         } catch (Exception e) {
             locateByIp(ctx, cb);
         }
@@ -127,14 +138,14 @@ public class LocationHelper {
         new Thread(() -> {
             final Handler main = new Handler(Looper.getMainLooper());
             try {
-                String raw = WeatherRepository.httpGet("http://ip-api.com/json/?lang=zh-TW", null);
+                String raw = WeatherRepository.httpGet("https://ipwho.is/?lang=zh-TW", null);
                 JSONObject j = new JSONObject(raw);
-                if (!"success".equals(j.optString("status"))) {
+                if (!j.optBoolean("success", false)) {
                     throw new Exception("IP 定位失敗");
                 }
-                double lat = j.optDouble("lat", 25.033);
-                double lon = j.optDouble("lon", 121.5654);
-                String countryCode = j.optString("countryCode", "");
+                double lat = j.optDouble("latitude", 25.033);
+                double lon = j.optDouble("longitude", 121.5654);
+                String countryCode = j.optString("country_code", "");
                 String cityStr = j.optString("city", "");
                 if ("TW".equalsIgnoreCase(countryCode)) {
                     main.post(() -> resolveCoordsToCity(ctx, lat, lon, "已透過 Wi-Fi IP 粗略定位（本機無 GPS）", cb));

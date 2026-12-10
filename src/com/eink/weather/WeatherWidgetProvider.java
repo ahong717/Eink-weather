@@ -46,8 +46,10 @@ public abstract class WeatherWidgetProvider extends AppWidgetProvider {
             views.setTextViewText(R.id.widget_temperature, value(current, "temp", "°"));
             views.setTextViewText(R.id.widget_today, "高 " + value(today, "max", "°") + "  低 " + value(today, "min", "°"));
             boolean rainAmount = data != null && !"%".equals(data.optString("popUnit", "%"));
+            String unifiedPop = value(current, "pop", "%");
+            if ("—".equals(unifiedPop)) unifiedPop = value(today, "pop", "%");
             views.setTextViewText(R.id.widget_rain, rainAmount ? "今日雨量 " + value(today, "pop", " mm")
-                    : "今日最高降雨 " + value(today, "pop", "%"));
+                    : "今日最高降雨 " + unifiedPop);
             views.setImageViewResource(R.id.widget_condition, icon(current == null ? "" : current.optString("icon")));
             views.setContentDescription(R.id.widget_condition, current == null ? "尚無天氣" : current.optString("cond", "天氣"));
             if (showHours) {

@@ -477,6 +477,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String readMoenvKeyFile() {
+            return WeatherRepository.readMoenvKeyFile(MainActivity.this);
+        }
+
+        @JavascriptInterface
         public String getCwaKeyFilePath() {
             return WeatherRepository.getCwaKeyFilePath(MainActivity.this);
         }

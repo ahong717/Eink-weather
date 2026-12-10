@@ -32,6 +32,7 @@ public class WeatherRepository {
     private static final String PREFS = "eink_weather_prefs";
     private static final String KEY_CONFIG = "config_json_v2";
     private static final String KEY_CACHE = "weather_cache_json";
+    private static final String KEY_TODAY_EXTREMES = "today_extremes_json";
     public static final long MIN_REFRESH_COOLDOWN_MS = 45 * 60000L;
     private static final String UA_DEFAULT = "EinkWeather/2.0 (Android E-Ink; https://github.com/eink-weather)";
 
@@ -126,6 +127,14 @@ public class WeatherRepository {
                     }
                     cfg.put("infoLinksSeededV2", true);
                 }
+                if (cfg.optString("cwaKey", "").trim().isEmpty()) {
+                    String fk = readCwaKeyFile(ctx);
+                    if (!fk.isEmpty()) cfg.put("cwaKey", fk);
+                }
+                if (cfg.optString("moenvKey", "").trim().isEmpty()) {
+                    String mk = readMoenvKeyFile(ctx);
+                    if (!mk.isEmpty()) cfg.put("moenvKey", mk);
+                }
                 return cfg;
             } catch (Exception ignored) {}
         }
@@ -200,6 +209,7 @@ public class WeatherRepository {
             cfg.put("source", "openmeteo");
             String fileKey = readCwaKeyFile(ctx);
             cfg.put("cwaKey", fileKey);
+            cfg.put("moenvKey", readMoenvKeyFile(ctx));
             cfg.put("refreshHours", 1.5);
             cfg.put("mode", "standby"); // "standby" | "signage"
             cfg.put("autoLockscreen", false);
@@ -275,7 +285,38 @@ public class WeatherRepository {
         return o;
     }
 
+    private static String readKeyFromApiKeysFile(Context ctx, String targetKey) {
+        try {
+            File dir = ctx.getExternalFilesDir(null);
+            if (dir == null) return "";
+            File f = new File(dir, "api_keys.txt");
+            if (!f.exists() || !f.isFile()) return "";
+            BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8));
+            String line;
+            while ((line = br.readLine()) != null) {
+                String trimmed = line.trim();
+                if (trimmed.isEmpty() || trimmed.startsWith("#")) continue;
+                int eq = trimmed.indexOf('=');
+                if (eq > 0) {
+                    String k = trimmed.substring(0, eq).trim();
+                    String v = trimmed.substring(eq + 1).trim();
+                    if (k.equalsIgnoreCase(targetKey) && !v.isEmpty()) {
+                        br.close();
+                        return v;
+                    }
+                } else if ("CWA_KEY".equalsIgnoreCase(targetKey) && trimmed.startsWith("CWA-")) {
+                    br.close();
+                    return trimmed;
+                }
+            }
+            br.close();
+        } catch (Exception ignored) {}
+        return "";
+    }
+
     public static String readCwaKeyFile(Context ctx) {
+        String key = readKeyFromApiKeysFile(ctx, "CWA_KEY");
+        if (!key.isEmpty()) return key;
         try {
             File dir = ctx.getExternalFilesDir(null);
             if (dir == null) return "";
@@ -295,9 +336,13 @@ public class WeatherRepository {
         return "";
     }
 
+    public static String readMoenvKeyFile(Context ctx) {
+        return readKeyFromApiKeysFile(ctx, "MOENV_KEY");
+    }
+
     public static String getCwaKeyFilePath(Context ctx) {
         File dir = ctx.getExternalFilesDir(null);
-        return dir != null ? new File(dir, "cwa_api_key.txt").getAbsolutePath() : "";
+        return dir != null ? new File(dir, "api_keys.txt").getAbsolutePath() : "";
     }
 
     public static JSONObject loadTownshipsJson(Context ctx) {
@@ -461,8 +506,10 @@ public class WeatherRepository {
 
         JSONArray pastHourly = new JSONArray();
         for (int i = Math.max(0, startIdx - 6); i < startIdx; i++) {
+            String rawT = hTimes.optString(i, "");
             pastHourly.put(makeHourItem(
-                hTimes.optString(i, "").length() >= 16 ? hTimes.optString(i).substring(11, 16) : "--:--",
+                rawT.length() >= 10 ? rawT.substring(0, 10) : "",
+                rawT.length() >= 16 ? rawT.substring(11, 16) : "--:--",
                 hTemps.isNull(i) ? "—" : String.valueOf(Math.round(hTemps.optDouble(i))),
                 hPops.isNull(i) ? "—" : String.valueOf(Math.round(hPops.optDouble(i))),
                 wmoToInfo(hCodes.optInt(i, 2))[1],
@@ -472,8 +519,10 @@ public class WeatherRepository {
 
         JSONArray futureHourly = new JSONArray();
         for (int i = startIdx; i < Math.min(startIdx + 30, hTimes.length()); i++) {
+            String rawT = hTimes.optString(i, "");
             futureHourly.put(makeHourItem(
-                hTimes.optString(i, "").length() >= 16 ? hTimes.optString(i).substring(11, 16) : "--:--",
+                rawT.length() >= 10 ? rawT.substring(0, 10) : "",
+                rawT.length() >= 16 ? rawT.substring(11, 16) : "--:--",
                 hTemps.isNull(i) ? "—" : String.valueOf(Math.round(hTemps.optDouble(i))),
                 hPops.isNull(i) ? "—" : String.valueOf(Math.round(hPops.optDouble(i))),
                 wmoToInfo(hCodes.optInt(i, 2))[1],
@@ -596,11 +645,11 @@ public class WeatherRepository {
 
         JSONArray pastHourly = new JSONArray();
         for (int i = Math.max(0, curIdx - 6); i < curIdx; i++) {
-            pastHourly.put(parseMetHourItem(ts.optJSONObject(i), localHm, false));
+            pastHourly.put(parseMetHourItem(ts.optJSONObject(i), localYmd, localHm, false));
         }
         JSONArray futureHourly = new JSONArray();
         for (int i = curIdx; i < Math.min(curIdx + 30, ts.length()); i++) {
-            futureHourly.put(parseMetHourItem(ts.optJSONObject(i), localHm, i == curIdx));
+            futureHourly.put(parseMetHourItem(ts.optJSONObject(i), localYmd, localHm, i == curIdx));
         }
 
         Map<String, double[]> dayMinMax = new LinkedHashMap<>();
@@ -712,8 +761,9 @@ public class WeatherRepository {
         return out;
     }
 
-    private static JSONObject parseMetHourItem(JSONObject entry, SimpleDateFormat hmFmt, boolean isNow) throws Exception {
+    private static JSONObject parseMetHourItem(JSONObject entry, SimpleDateFormat ymdFmt, SimpleDateFormat hmFmt, boolean isNow) throws Exception {
         long ms = parseIsoTime(entry.optString("time", ""));
+        String ymd = ms > 0 ? ymdFmt.format(new Date(ms)) : "";
         String hm = ms > 0 ? hmFmt.format(new Date(ms)) : "--:--";
         JSONObject d = entry.optJSONObject("data");
         JSONObject det = d.optJSONObject("instant").optJSONObject("details");
@@ -731,7 +781,7 @@ public class WeatherRepository {
                 pop = String.valueOf(Math.round(det1.optDouble("probability_of_precipitation")));
             }
         }
-        return makeHourItem(hm, temp, pop, metSymbolToInfo(sc)[1], isNow);
+        return makeHourItem(ymd, hm, temp, pop, metSymbolToInfo(sc)[1], isNow);
     }
 
     private static JSONObject fetchCwa(Context ctx, JSONObject cfg, JSONObject city) throws Exception {
@@ -740,6 +790,9 @@ public class WeatherRepository {
         String county = city.optString("cwaCounty", "");
         String dist = city.optString("cwaDistrict", "");
         if (county.isEmpty()) throw new Exception("此城市非台灣縣市，請改用 Open-Meteo 或 MET Norway");
+
+        double cwaLat = city.optDouble("lat", 25.033);
+        double cwaLon = city.optDouble("lon", 121.5654);
 
         JSONObject twData = loadTownshipsJson(ctx);
         JSONObject dsMap = twData.optJSONObject("cwaDatasets");
@@ -768,13 +821,20 @@ public class WeatherRepository {
             received7 = System.currentTimeMillis();
         } catch (Exception ignored) {}
 
-        JSONObject aqiCur = fetchAirQuality(city.optDouble("lat", 25.033), city.optDouble("lon", 121.5654));
+        // 1. 測站實況觀測 (O-A0003-001 局屬站 + O-A0001-001 自動站 + O-A0002-001 雨量站 + O-A0005-001 紫外線)
+        JSONObject obs = fetchCwaStationObs(encKey, cwaLat, cwaLon);
+
+        // 2. 空氣品質 (優先環境部 aqx_p_432，無金鑰或失敗時退回 Open-Meteo us_aqi)
+        String moenvKey = cfg.optString("moenvKey", "").trim();
+        if (moenvKey.isEmpty()) moenvKey = readMoenvKeyFile(ctx);
+        JSONObject moenvAqi = moenvKey.isEmpty() ? null : fetchMoenvAqi(moenvKey, cwaLat, cwaLon);
+        String moenvFallbackReason = moenvKey.isEmpty() ? "未設定 MOENV_KEY"
+                : (moenvAqi != null && !moenvAqi.optString("_error", "").isEmpty() ? moenvAqi.optString("_error") : "MOENV 無可用測站");
+        JSONObject aqiCur = fetchAirQuality(cwaLat, cwaLon);
 
         JSONObject loc36 = d36.optJSONObject("records").optJSONArray("location").optJSONObject(0);
-        String wx36 = getCwa36Elem(loc36, "Wx", "多雲");
+        String wx36 = getCwa36Elem(loc36, "Wx", "");
         String pop36 = getCwa36Elem(loc36, "PoP", "—");
-        String min36 = getCwa36Elem(loc36, "MinT", "20");
-        String max36 = getCwa36Elem(loc36, "MaxT", "25");
 
         JSONObject loc3 = extractFDLocation(raw3d);
         JSONArray elems3d = fdElements(loc3);
@@ -787,15 +847,10 @@ public class WeatherRepository {
         JSONObject elPoP = findFDElement(elems3d, "降雨機率", "PoP");
         JSONObject elWx = findFDElement(elems3d, "天氣現象", "Wx");
 
-        String curTemp = firstFDVal(elT, "Temperature", "value");
-        boolean estimatedTemp = curTemp.isEmpty();
-        if (curTemp.isEmpty()) curTemp = String.valueOf(Math.round((parseDoubleOr(min36, 20) + parseDoubleOr(max36, 25)) / 2.0));
-        String curFeels = firstFDVal(elAT, "ApparentTemperature", "value");
-        String curRH = firstFDVal(elRH, "RelativeHumidity", "value");
-        String curTd = firstFDVal(elTd, "DewPoint", "value");
-        String curWS = firstFDVal(elWS, "WindSpeed", "value");
-        String curWD = firstFDVal(elWD, "WindDirection", "value");
+        long now = System.currentTimeMillis();
+        String issueTime = extractCwaIssueTime(raw3d, raw7d, d36);
 
+        // 3. 逐時預報 + 時間軸對齊 (以 T 時間點去比對 PoP/Wx 區段)
         int intervalHrs = 3;
         JSONArray pastHourly = new JSONArray();
         JSONArray futureHourly = new JSONArray();
@@ -810,7 +865,6 @@ public class WeatherRepository {
                 }
             }
             if (times != null) {
-                long now = System.currentTimeMillis();
                 int firstFuture = 0;
                 for (int i = 0; i < times.length(); i++) {
                     long ms = parseIsoTime(optAny(times.optJSONObject(i), "DataTime", "StartTime", "dataTime", "startTime"));
@@ -819,12 +873,48 @@ public class WeatherRepository {
                 for (int i = Math.max(0, firstFuture - 6); i < firstFuture; i++) {
                     futureOrPastCwa(pastHourly, times, elT, elPoP, elWx, i, wx36, pop36, false);
                 }
-                for (int i = firstFuture; i < Math.min(firstFuture + 24, times.length()); i++) {
+                for (int i = firstFuture; i < Math.min(firstFuture + 30, times.length()); i++) {
                     futureOrPastCwa(futureHourly, times, elT, elPoP, elWx, i, wx36, pop36, i == firstFuture);
                 }
             }
         }
 
+        // 4. 現在實況：優先採用測站觀測，僅於測站無資料或逾時(>3h)時退回時間對齊的預報格（不再盲取第0筆或假平均）
+        boolean obsFresh = obs != null && obs.optBoolean("hasTemp", false)
+                && (now - obs.optLong("obsTimeMs", 0)) <= 3 * 3600_000L;
+        String fcTemp = findFDPeriodVal(elT, now, "Temperature", "value");
+        String fcAT = findFDPeriodVal(elAT, now, "ApparentTemperature", "value");
+        String fcRH = findFDPeriodVal(elRH, now, "RelativeHumidity", "value");
+        String fcTd = findFDPeriodVal(elTd, now, "DewPoint", "value");
+        String fcWS = findFDPeriodVal(elWS, now, "WindSpeed", "value");
+        String fcWD = findFDPeriodVal(elWD, now, "WindDirection", "value");
+
+        String curTemp = obsFresh ? obs.optString("temp", "—") : (fcTemp.isEmpty() ? "—" : fcTemp);
+        String curRH = (obsFresh && !obs.optString("humidity", "").isEmpty()) ? obs.optString("humidity") : fcRH;
+        String curWS = (obsFresh && !obs.optString("windSpeed", "").isEmpty()) ? obs.optString("windSpeed") : fcWS;
+        String curWD = (obsFresh && !obs.optString("windDir", "").isEmpty()) ? obs.optString("windDir") : fcWD;
+
+        String curFeels = "";
+        if (obsFresh && obs.has("tempRaw") && obs.has("rhRaw")) {
+            double wsVal = obs.has("wsRaw") ? obs.optDouble("wsRaw", 0) : parseDoubleOr(curWS, 0);
+            curFeels = String.valueOf(Math.round(calcApparentTemp(obs.optDouble("tempRaw"), obs.optDouble("rhRaw"), wsVal)));
+        } else {
+            curFeels = fcAT;
+        }
+        String curTd = "";
+        if (obsFresh && obs.has("tempRaw") && obs.has("rhRaw")) {
+            curTd = String.valueOf(Math.round(calcDewPoint(obs.optDouble("tempRaw"), obs.optDouble("rhRaw"))));
+        } else {
+            curTd = fcTd;
+        }
+
+        // 天氣現象優先用鄉鎮級 F-D0047-069 涵蓋現在的 Wx，其次才用 F-C0032-001，不再填「多雲」假值
+        String fcWxNow = findFDPeriodVal(elWx, now, "Weather", "value");
+        boolean usingTownshipWx = !fcWxNow.isEmpty();
+        String curCond = usingTownshipWx ? fcWxNow : (wx36.isEmpty() ? "—" : wx36);
+        String curIcon = "—".equals(curCond) ? "cloud" : cwaTextToIcon(curCond);
+
+        // 5. 7天預報 + 今日高低溫極值記憶（移除 25/20 假預設值）
         JSONObject loc7 = extractFDLocation(raw7d);
         JSONArray elems7d = fdElements(loc7);
         JSONObject elMax7 = findFDElement(elems7d, "最高溫度", "MaxT");
@@ -832,7 +922,7 @@ public class WeatherRepository {
         JSONObject elPoP7 = findFDElement(elems7d, "降雨機率", "PoP");
         JSONObject elWx7 = findFDElement(elems7d, "天氣現象", "Wx");
 
-        Map<String, int[]> dTemps = new LinkedHashMap<>();
+        Map<String, double[]> dTemps = new LinkedHashMap<>();
         Map<String, Integer> dPops = new LinkedHashMap<>();
         Map<String, String> dIcons = new LinkedHashMap<>();
         if (elMax7 != null) {
@@ -843,62 +933,97 @@ public class WeatherRepository {
                     String dt = optAny(tObj, "StartTime", "startTime");
                     if (dt.length() < 10) continue;
                     dt = dt.substring(0, 10);
-                    int maxV = (int) Math.round(parseDoubleOr(getFDValAt(elMax7, i, "MaxTemperature"), parseDoubleOr(max36, 25)));
-                    int minV = (int) Math.round(parseDoubleOr(getFDValAt(elMin7, i, "MinTemperature"), parseDoubleOr(min36, 20)));
+                    double maxV = parseDoubleOr(getFDValAt(elMax7, i, "MaxTemperature"), Double.NaN);
+                    double minV = parseDoubleOr(getFDValAt(elMin7, i, "MinTemperature"), Double.NaN);
                     int popV = (int) Math.round(parseDoubleOr(getFDValAt(elPoP7, i, "ProbabilityOfPrecipitation"), -1));
                     String wxV = getFDValAt(elWx7, i, "Weather");
                     if (wxV.isEmpty()) wxV = wx36;
 
-                    int[] mm = dTemps.get(dt);
+                    double[] mm = dTemps.get(dt);
                     if (mm == null) {
-                        dTemps.put(dt, new int[]{minV, maxV});
+                        dTemps.put(dt, new double[]{minV, maxV});
                         dPops.put(dt, popV);
-                        dIcons.put(dt, cwaTextToIcon(wxV));
+                        dIcons.put(dt, wxV.isEmpty() ? "cloud" : cwaTextToIcon(wxV));
                     } else {
-                        mm[0] = Math.min(mm[0], minV);
-                        mm[1] = Math.max(mm[1], maxV);
+                        if (Double.isFinite(minV)) mm[0] = Double.isFinite(mm[0]) ? Math.min(mm[0], minV) : minV;
+                        if (Double.isFinite(maxV)) mm[1] = Double.isFinite(mm[1]) ? Math.max(mm[1], maxV) : maxV;
                         if (popV > dPops.get(dt)) dPops.put(dt, popV);
                     }
                 }
             }
         }
+
+        SimpleDateFormat tpYmdFmt = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        tpYmdFmt.setTimeZone(TimeZone.getTimeZone("Asia/Taipei"));
+        String todayKey = tpYmdFmt.format(new Date(now));
+        Double obsTempNum = (obsFresh && obs.has("tempRaw")) ? obs.optDouble("tempRaw") : null;
+        double[] todayFc = dTemps.get(todayKey);
+        double[] mergedToday = mergeTodayExtremes(ctx, city.optString("id"), todayKey,
+                todayFc != null ? todayFc[0] : Double.NaN,
+                todayFc != null ? todayFc[1] : Double.NaN,
+                obsTempNum);
+        if (todayFc != null) {
+            todayFc[0] = mergedToday[0];
+            todayFc[1] = mergedToday[1];
+        } else if (Double.isFinite(mergedToday[0]) && Double.isFinite(mergedToday[1])) {
+            dTemps.put(todayKey, mergedToday);
+            dPops.put(todayKey, -1);
+            dIcons.put(todayKey, curIcon);
+        }
+
         JSONArray daily = new JSONArray();
         int dc = 0;
-        for (Map.Entry<String, int[]> en : dTemps.entrySet()) {
+        for (Map.Entry<String, double[]> en : dTemps.entrySet()) {
             if (dc++ >= 7) break;
+            double[] mm = en.getValue();
+            if (!Double.isFinite(mm[0]) || !Double.isFinite(mm[1])) continue;
             JSONObject d = new JSONObject();
             d.put("date", en.getKey());
             d.put("icon", dIcons.get(en.getKey()));
-            d.put("min", en.getValue()[0]);
-            d.put("max", en.getValue()[1]);
+            d.put("min", (int) Math.round(mm[0]));
+            d.put("max", (int) Math.round(mm[1]));
             int p = dPops.get(en.getKey());
             d.put("pop", p < 0 ? "—" : String.valueOf(p));
             daily.put(d);
         }
 
-        String aqiVal = (aqiCur != null && !aqiCur.isNull("us_aqi")) ? String.valueOf(Math.round(aqiCur.optDouble("us_aqi"))) : "—";
-        String uvVal = (aqiCur != null && !aqiCur.isNull("uv_index")) ? String.format(Locale.US, "%.1f", aqiCur.optDouble("uv_index")) : "—";
+        JSONArray rainPeriods = cwaRainPeriods(elPoP);
+        String remainingRainStr = computeRemainingRainMax(rainPeriods, now, todayKey);
+
+        boolean useMoenvAqi = moenvAqi != null && !moenvAqi.optString("aqi", "").isEmpty();
+        String aqiVal = useMoenvAqi ? moenvAqi.optString("aqi")
+                : ((aqiCur != null && !aqiCur.isNull("us_aqi")) ? String.valueOf(Math.round(aqiCur.optDouble("us_aqi"))) : "—");
+        String aqiLbl = useMoenvAqi && !moenvAqi.optString("status", "").isEmpty()
+                ? moenvAqi.optString("status") : aqiLabel(aqiVal);
+
+        boolean useCwaUv = obs != null && !obs.optString("uv", "").isEmpty();
+        String uvVal = useCwaUv ? obs.optString("uv")
+                : ((aqiCur != null && !aqiCur.isNull("uv_index")) ? String.format(Locale.US, "%.1f", aqiCur.optDouble("uv_index")) : "—");
+
+        JSONObject omExtras = fetchOpenMeteoCurrentExtras(cwaLat, cwaLon);
+        String pressureVal = (obsFresh && !obs.optString("pressure", "").isEmpty())
+                ? obs.optString("pressure") : omExtras.optString("pressure", "—");
+        String rainTodayVal = (obs != null && !obs.optString("rainToday", "").isEmpty())
+                ? obs.optString("rainToday") : omExtras.optString("rainToday", "—");
 
         JSONObject current = new JSONObject();
-        current.put("temp", roundStrOrDash(curTemp));
+        current.put("temp", "—".equals(curTemp) ? "—" : roundStrOrDash(curTemp));
         current.put("feels", curFeels.isEmpty() ? "—" : roundStrOrDash(curFeels));
-        current.put("cond", wx36);
-        current.put("icon", cwaTextToIcon(wx36));
-        current.put("pop", pop36.isEmpty() ? "—" : pop36);
+        current.put("cond", curCond);
+        current.put("icon", curIcon);
+        current.put("pop", remainingRainStr);
+        current.put("remainingRainMax", remainingRainStr);
         current.put("humidity", curRH.isEmpty() ? "—" : roundStrOrDash(curRH));
         current.put("dewPoint", curTd.isEmpty() ? "—" : roundStrOrDash(curTd));
         current.put("windDir", curWD.isEmpty() ? "—" : curWD);
         current.put("windSpeed", curWS.isEmpty() ? "—" : curWS);
         current.put("aqi", aqiVal);
-        current.put("aqiLabel", aqiLabel(aqiVal));
+        current.put("aqiLabel", aqiLbl);
         current.put("uv", uvVal);
         current.put("uvLabel", uvLabel(uvVal));
-        double cwaLat = city.optDouble("lat", 25.033);
-        double cwaLon = city.optDouble("lon", 121.5654);
-        JSONObject omExtras = fetchOpenMeteoCurrentExtras(cwaLat, cwaLon);
-        current.put("pressure", omExtras.optString("pressure", "—"));
+        current.put("pressure", pressureVal);
         current.put("visibility", omExtras.optString("visibility", "—"));
-        current.put("rainToday", omExtras.optString("rainToday", "—"));
+        current.put("rainToday", rainTodayVal);
         calcSunTimes(cwaLat, cwaLon, current);
 
         JSONObject out = new JSONObject();
@@ -910,40 +1035,66 @@ public class WeatherRepository {
         out.put("pastHourly", pastHourly);
         out.put("futureHourly", futureHourly);
         out.put("forecastZone", "Asia/Taipei");
-        out.put("rainPeriods", cwaRainPeriods(elPoP));
+        out.put("rainPeriods", rainPeriods);
         out.put("daily", daily);
+        if (obs != null && !obs.optString("obsStation", "").isEmpty()) {
+            out.put("obsStation", obs.optString("obsStation"));
+            out.put("obsTime", obs.optString("obsTime"));
+        }
+        if (!issueTime.isEmpty()) out.put("issueTime", issueTime);
+        out.put("fetchedAt", now);
+
         JSONObject trace = new JSONObject();
         String returned3 = loc3 == null ? "" : optAny(loc3, "LocationName", "locationName");
         String returned7 = loc7 == null ? "" : optAny(loc7, "LocationName", "locationName");
         String returned36 = optAny(loc36, "locationName", "LocationName");
-        putTrace(trace, cwaFieldTrace(ds3, elT, received3, returned3), "temp");
-        putTrace(trace, cwaFieldTrace(ds3, elAT, received3, returned3), "feels");
-        putTrace(trace, cwaFieldTrace(ds3, elRH, received3, returned3), "humidity");
-        putTrace(trace, cwaFieldTrace(ds3, elTd, received3, returned3), "dewPoint");
-        putTrace(trace, cwaFieldTrace(ds3, elWD, received3, returned3), "windDir");
-        putTrace(trace, cwaFieldTrace(ds3, elWS, received3, returned3), "windSpeed");
-        if (estimatedTemp) {
-            boolean usesDefaults = !Double.isFinite(parseDoubleOr(getCwa36Elem(loc36, "MinT", ""), Double.NaN))
-                    || !Double.isFinite(parseDoubleOr(getCwa36Elem(loc36, "MaxT", ""), Double.NaN));
-            String lowTime = weatherRecordTime(firstCwa36Period(loc36, "MinT"));
-            String highTime = weatherRecordTime(firstCwa36Period(loc36, "MaxT"));
-            putTrace(trace, sourceTrace("App", "F-C0032-001 / 縣市高低溫平均",
-                    usesDefaults ? "估算，含程式預設值" : "估算，非目前溫度", received36,
-                    !usesDefaults && lowTime.equals(highTime) ? lowTime : "", returned36), "temp");
+        if (obsFresh) {
+            String obsLoc = obs.optString("obsStation") + " (" + String.format(Locale.US, "%.1fkm", obs.optDouble("obsDistKm", 0)) + ")";
+            JSONObject obsTrace = sourceTrace("CWA", obs.optString("obsDataset", "O-A0001/003"), "測站實測",
+                    obs.optLong("receivedAt", now), obs.optString("obsTime", ""), obsLoc);
+            putTrace(trace, obsTrace, "temp", "humidity", "windDir", "windSpeed", "pressure");
+            JSONObject calcTrace = sourceTrace("App", "測站實測公式計算", "實測衍生",
+                    obs.optLong("receivedAt", now), obs.optString("obsTime", ""), obsLoc);
+            putTrace(trace, calcTrace, "feels", "dewPoint");
+        } else {
+            putTrace(trace, cwaFieldTrace(ds3, elT, received3, returned3), "temp");
+            putTrace(trace, cwaFieldTrace(ds3, elAT, received3, returned3), "feels");
+            putTrace(trace, cwaFieldTrace(ds3, elRH, received3, returned3), "humidity");
+            putTrace(trace, cwaFieldTrace(ds3, elTd, received3, returned3), "dewPoint");
+            putTrace(trace, cwaFieldTrace(ds3, elWD, received3, returned3), "windDir");
+            putTrace(trace, cwaFieldTrace(ds3, elWS, received3, returned3), "windSpeed");
         }
-        JSONObject conditionTrace = sourceTrace("CWA", "F-C0032-001", "縣市預報", received36,
-                weatherRecordTime(firstCwa36Period(loc36, "Wx")), returned36);
-        if (firstCwa36Period(loc36, "Wx") == null
-                || getCwa36Elem(loc36, "Wx", "").trim().isEmpty()) {
-            conditionTrace.put("kind", "缺值時使用程式預設描述");
+        if (usingTownshipWx) {
+            putTrace(trace, sourceTrace("CWA", ds3 + " / Wx", "鄉鎮現在時段預報", received3,
+                    findFDPeriodTime(elWx, now), returned3), "cond");
+        } else {
+            putTrace(trace, sourceTrace("CWA", "F-C0032-001", "縣市預報退路", received36,
+                    weatherRecordTime(firstCwa36Period(loc36, "Wx")), returned36), "cond");
         }
-        putTrace(trace, conditionTrace, "cond");
-        putTrace(trace, sourceTrace("CWA", ds3, "分時預報；逐時降雨缺值可取縣市 36 小時預報", received3, "", returned3), "hourly");
-        putTrace(trace, sourceTrace("CWA", ds3, "分段降雨預報", received3, "", returned3), "rain");
-        putTrace(trace, sourceTrace("CWA", ds7, "每日預報；高低溫缺值仍可能使用備援或預設值",
-                received7, "", returned7), "daily", "highLow");
-        addAirTrace(trace, aqiCur);
-        addExtraRainTrace(trace, omExtras);
+        putTrace(trace, sourceTrace("CWA", ds3, "時間軸對齊預報", received3, issueTime, returned3), "hourly");
+        putTrace(trace, sourceTrace("CWA", ds3, "今日剩餘時段最高", received3, issueTime, returned3), "rain");
+        putTrace(trace, sourceTrace("CWA", ds7, "每日預報＋當日極值記憶", received7, issueTime, returned7), "daily", "highLow");
+        if (useMoenvAqi) {
+            putTrace(trace, sourceTrace("環境部 MOENV", "aqx_p_432", "測站實測 (TW AQI)",
+                    moenvAqi.optLong("_receivedAt", now), moenvAqi.optString("publishtime", ""), moenvAqi.optString("sitename", "")), "aqi");
+        } else if (aqiCur != null) {
+            putTrace(trace, sourceTrace("Open-Meteo", "Air Quality / us_aqi", "空品預報 (US AQI；退路：" + moenvFallbackReason + ")",
+                    aqiCur.optLong("_receivedAt"), aqiCur.optString("time"), ""), "aqi");
+        }
+        if (useCwaUv) {
+            putTrace(trace, sourceTrace("CWA", "O-A0005-001", "紫外線測站實測",
+                    obs.optLong("uvReceivedAt", now), obs.optString("uvTime", ""), obs.optString("uvStation", "")), "uv");
+        } else if (aqiCur != null) {
+            String uvReason = (obs != null && !obs.optString("uvError", "").isEmpty()) ? obs.optString("uvError") : "CWA 無近期紫外線測站";
+            putTrace(trace, sourceTrace("Open-Meteo", "Air Quality / uv_index", "UV 預報 (退路：" + uvReason + ")",
+                    aqiCur.optLong("_receivedAt"), aqiCur.optString("time"), ""), "uv");
+        }
+        if (obs != null && !obs.optString("rainToday", "").isEmpty()) {
+            putTrace(trace, sourceTrace("CWA", obs.optString("rainDataset", "O-A0002-001"), "測站當日實測累積",
+                    obs.optLong("rainReceivedAt", now), obs.optString("rainTime", ""), obs.optString("rainStation", "")), "rainToday");
+        } else {
+            addExtraRainTrace(trace, omExtras);
+        }
         putTrace(trace, sourceTrace("App", "太陽時刻計算", "依座標估算", 0, "", ""), "sunrise", "sunset");
         out.put("provenance", trace);
         return out;
@@ -995,24 +1146,376 @@ public class WeatherRepository {
     private static void futureOrPastCwa(JSONArray arr, JSONArray times, JSONObject elT, JSONObject elPoP, JSONObject elWx,
                                         int i, String wx36, String pop36, boolean isNow) throws Exception {
         String dt = optAny(times.optJSONObject(i), "DataTime", "StartTime", "dataTime", "startTime");
+        String ymd = dt.length() >= 10 ? dt.substring(0, 10) : "";
         String hm = dt.length() >= 16 ? dt.substring(11, 16) : "--:--";
+        long tMs = parseIsoTime(dt);
         String tVal = roundStrOrDash(getFDValAt(elT, i, "Temperature"));
-        String pVal = getFDValAt(elPoP, i, "ProbabilityOfPrecipitation");
+        String pVal = tMs > 0 ? findFDPeriodVal(elPoP, tMs, "ProbabilityOfPrecipitation")
+                : getFDValAt(elPoP, i, "ProbabilityOfPrecipitation");
         if (pVal.isEmpty()) pVal = pop36;
         else pVal = roundStrOrDash(pVal);
-        String wVal = getFDValAt(elWx, i, "Weather");
+        String wVal = tMs > 0 ? findFDPeriodVal(elWx, tMs, "Weather")
+                : getFDValAt(elWx, i, "Weather");
         if (wVal.isEmpty()) wVal = wx36;
-        arr.put(makeHourItem(hm, tVal, pVal, cwaTextToIcon(wVal), isNow));
+        arr.put(makeHourItem(ymd, hm, tVal, pVal, wVal.isEmpty() ? "cloud" : cwaTextToIcon(wVal), isNow));
     }
 
-    private static JSONObject makeHourItem(String time, String temp, String pop, String icon, boolean isNow) throws Exception {
+    private static JSONObject makeHourItem(String date, String time, String temp, String pop, String icon, boolean isNow) throws Exception {
         JSONObject o = new JSONObject();
+        o.put("date", date);
         o.put("time", time);
         o.put("temp", temp);
         o.put("pop", pop);
         o.put("icon", icon);
         o.put("isNow", isNow);
         return o;
+    }
+
+    private static String findFDPeriodVal(JSONObject el, long targetMs, String... keys) {
+        int idx = findFDPeriodIndex(el, targetMs);
+        return idx >= 0 ? getFDValAt(el, idx, keys) : "";
+    }
+
+    private static String findFDPeriodTime(JSONObject el, long targetMs) {
+        if (el == null) return "";
+        int idx = findFDPeriodIndex(el, targetMs);
+        if (idx < 0) return "";
+        JSONArray times = el.optJSONArray("Time") != null ? el.optJSONArray("Time") : el.optJSONArray("time");
+        return times != null ? weatherRecordTime(times.optJSONObject(idx)) : "";
+    }
+
+    private static int findFDPeriodIndex(JSONObject el, long targetMs) {
+        if (el == null || targetMs <= 0) return -1;
+        JSONArray times = el.optJSONArray("Time") != null ? el.optJSONArray("Time") : el.optJSONArray("time");
+        if (times == null || times.length() == 0) return -1;
+        int bestIdx = -1;
+        long bestDiff = Long.MAX_VALUE;
+        for (int i = 0; i < times.length(); i++) {
+            JSONObject t = times.optJSONObject(i);
+            if (t == null) continue;
+            long start = parseIsoTime(optAny(t, "StartTime", "startTime", "DataTime", "dataTime"));
+            long end = parseIsoTime(optAny(t, "EndTime", "endTime"));
+            if (start > 0 && end > start) {
+                if (targetMs >= start && targetMs < end) return i;
+                long mid = (start + end) / 2;
+                long diff = Math.abs(targetMs - mid);
+                if (diff < bestDiff) { bestDiff = diff; bestIdx = i; }
+            } else if (start > 0) {
+                long diff = Math.abs(targetMs - start);
+                if (diff < bestDiff) { bestDiff = diff; bestIdx = i; }
+            }
+        }
+        return bestIdx;
+    }
+
+    private static String extractCwaIssueTime(String raw3d, String raw7d, JSONObject d36) {
+        for (String raw : new String[]{raw3d, raw7d}) {
+            if (raw == null || raw.isEmpty()) continue;
+            try {
+                JSONObject r = new JSONObject(raw).optJSONObject("records");
+                if (r == null) continue;
+                JSONArray locs = r.optJSONArray("Locations") != null ? r.optJSONArray("Locations") : r.optJSONArray("locations");
+                if (locs != null && locs.length() > 0) {
+                    String it = optAny(locs.optJSONObject(0), "IssueTime", "issueTime");
+                    if (!it.isEmpty()) return it;
+                }
+            } catch (Exception ignored) {}
+        }
+        return "";
+    }
+
+    private static String computeRemainingRainMax(JSONArray periods, long now, String todayKey) {
+        if (periods == null) return "—";
+        SimpleDateFormat tpYmdFmt = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        tpYmdFmt.setTimeZone(TimeZone.getTimeZone("Asia/Taipei"));
+        double highest = -1;
+        for (int i = 0; i < periods.length(); i++) {
+            JSONObject p = periods.optJSONObject(i);
+            if (p == null) continue;
+            long start = p.optLong("start", 0);
+            long end = p.optLong("end", 0);
+            double pop = p.optDouble("pop", -1);
+            if (start <= 0 || end <= start || end <= now || pop < 0 || pop > 100) continue;
+            String startYmd = tpYmdFmt.format(new Date(start));
+            if (startYmd.compareTo(todayKey) > 0) continue;
+            if (pop > highest) highest = pop;
+        }
+        return highest < 0 ? "—" : String.valueOf(Math.round(highest));
+    }
+
+    private static synchronized double[] mergeTodayExtremes(Context ctx, String cityId, String todayKey,
+                                                            double fcMin, double fcMax, Double obsTemp) {
+        double min = fcMin;
+        double max = fcMax;
+        if (obsTemp != null && Double.isFinite(obsTemp)) {
+            min = Double.isFinite(min) ? Math.min(min, obsTemp) : obsTemp;
+            max = Double.isFinite(max) ? Math.max(max, obsTemp) : obsTemp;
+        }
+        try {
+            SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            JSONObject all = new JSONObject(sp.getString(KEY_TODAY_EXTREMES, "{}"));
+            String key = cityId + "_" + todayKey;
+            JSONObject prev = all.optJSONObject(key);
+            if (prev != null) {
+                double pMin = prev.optDouble("min", Double.NaN);
+                double pMax = prev.optDouble("max", Double.NaN);
+                if (Double.isFinite(pMin)) min = Double.isFinite(min) ? Math.min(min, pMin) : pMin;
+                if (Double.isFinite(pMax)) max = Double.isFinite(max) ? Math.max(max, pMax) : pMax;
+            }
+            if (Double.isFinite(min) || Double.isFinite(max)) {
+                JSONObject next = new JSONObject();
+                if (Double.isFinite(min)) next.put("min", min);
+                if (Double.isFinite(max)) next.put("max", max);
+                // 僅保留當日資料避免膨脹
+                JSONObject pruned = new JSONObject();
+                pruned.put(key, next);
+                sp.edit().putString(KEY_TODAY_EXTREMES, pruned.toString()).apply();
+            }
+        } catch (Exception ignored) {}
+        return new double[]{min, max};
+    }
+
+    private static double calcApparentTemp(double tempC, double rh, double windMs) {
+        double e = (rh / 100.0) * 6.105 * Math.exp((17.27 * tempC) / (237.7 + tempC));
+        return tempC + 0.33 * e - 0.70 * Math.max(0, windMs) - 4.00;
+    }
+
+    private static double calcDewPoint(double tempC, double rh) {
+        double clampedRh = Math.max(1.0, Math.min(100.0, rh));
+        double a = 17.27;
+        double b = 237.7;
+        double gamma = (a * tempC) / (b + tempC) + Math.log(clampedRh / 100.0);
+        return (b * gamma) / (a - gamma);
+    }
+
+    private static boolean isValidCwaObs(double v) {
+        return Double.isFinite(v) && v > -90.0 && v < 900.0;
+    }
+
+    private static double haversineKm(double lat1, double lon1, double lat2, double lon2) {
+        double r = 6371.0;
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLon = Math.toRadians(lon2 - lon1);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
+                * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return 2 * r * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    private static JSONObject fetchCwaStationObs(String encKey, double lat, double lon) {
+        JSONObject out = new JSONObject();
+        try {
+            JSONObject bestSt = null;
+            double bestDist = 60.0;
+            String bestDs = "";
+            long bestRx = 0;
+            List<JSONObject> validStations = new ArrayList<>();
+            List<Double> validDists = new ArrayList<>();
+
+            for (String ds : new String[]{"O-A0003-001", "O-A0001-001"}) {
+                try {
+                    String raw = httpGet("https://opendata.cwa.gov.tw/api/v1/rest/datastore/" + ds + "?Authorization=" + encKey, UA_DEFAULT);
+                    long rx = System.currentTimeMillis();
+                    JSONArray stations = new JSONObject(raw).optJSONObject("records").optJSONArray("Station");
+                    if (stations == null) continue;
+                    for (int i = 0; i < stations.length(); i++) {
+                        JSONObject st = stations.optJSONObject(i);
+                        if (st == null) continue;
+                        double[] coords = extractCwaStationCoords(st);
+                        if (coords == null) continue;
+                        double dist = haversineKm(lat, lon, coords[0], coords[1]);
+                        if (dist >= 60.0) continue;
+                        JSONObject we = st.optJSONObject("WeatherElement");
+                        if (we == null) continue;
+                        double t = we.optDouble("AirTemperature", -99);
+                        if (!isValidCwaObs(t)) continue;
+                        validStations.add(st);
+                        validDists.add(dist);
+                        // 5km 內局屬站 (O-A0003-001) 優先於自動站 (O-A0001-001)
+                        boolean preferManned = "O-A0003-001".equals(ds) && dist <= 5.0;
+                        boolean currentIsManned = "O-A0003-001".equals(bestDs) && bestDist <= 5.0;
+                        if (bestSt == null || (preferManned && !currentIsManned) || (preferManned == currentIsManned && dist < bestDist)) {
+                            bestDist = dist;
+                            bestSt = st;
+                            bestDs = ds;
+                            bestRx = rx;
+                        }
+                    }
+                } catch (Exception ignored) {}
+            }
+
+            if (bestSt != null) {
+                JSONObject we = bestSt.optJSONObject("WeatherElement");
+                double t = we.optDouble("AirTemperature", -99);
+                double rh = we.optDouble("RelativeHumidity", -99);
+                double ws = we.optDouble("WindSpeed", -99);
+                double wd = we.optDouble("WindDirection", -99);
+                double pres = we.optDouble("AirPressure", -99);
+
+                // 單欄位缺測 (-99) 向 15km 內次近測站補齊
+                for (int i = 0; i < validStations.size(); i++) {
+                    if (validDists.get(i) > 15.0) continue;
+                    JSONObject nwe = validStations.get(i).optJSONObject("WeatherElement");
+                    if (nwe == null) continue;
+                    if (!isValidCwaObs(rh)) rh = nwe.optDouble("RelativeHumidity", -99);
+                    if (!isValidCwaObs(ws)) ws = nwe.optDouble("WindSpeed", -99);
+                    if (!isValidCwaObs(wd)) wd = nwe.optDouble("WindDirection", -99);
+                    if (!isValidCwaObs(pres)) pres = nwe.optDouble("AirPressure", -99);
+                }
+                JSONObject nowObj = we.optJSONObject("Now");
+                double rain = nowObj != null ? nowObj.optDouble("Precipitation", -99) : -99;
+                String obsTime = bestSt.optJSONObject("ObsTime") != null
+                        ? bestSt.optJSONObject("ObsTime").optString("DateTime", "") : "";
+
+                out.put("hasTemp", true);
+                out.put("tempRaw", t);
+                out.put("temp", String.valueOf(Math.round(t)));
+                if (isValidCwaObs(rh)) {
+                    out.put("rhRaw", rh);
+                    out.put("humidity", String.valueOf(Math.round(rh)));
+                }
+                if (isValidCwaObs(ws)) {
+                    out.put("wsRaw", ws);
+                    out.put("windSpeed", String.format(Locale.US, "%.1f", ws));
+                }
+                if (isValidCwaObs(wd)) out.put("windDir", degToDir(wd));
+                if (isValidCwaObs(pres)) out.put("pressure", String.valueOf(Math.round(pres)));
+                if (isValidCwaObs(rain) && rain >= 0) {
+                    out.put("rainToday", rain < 0.05 ? "0" : String.format(Locale.US, "%.1f", rain));
+                    out.put("rainDataset", bestDs);
+                    out.put("rainStation", bestSt.optString("StationName", ""));
+                    out.put("rainTime", obsTime);
+                    out.put("rainReceivedAt", bestRx);
+                }
+                out.put("obsStation", bestSt.optString("StationName", ""));
+                out.put("obsTime", obsTime);
+                out.put("obsTimeMs", parseIsoTime(obsTime));
+                out.put("obsDataset", bestDs);
+                out.put("obsDistKm", bestDist);
+                out.put("receivedAt", bestRx);
+            }
+
+            // 若主測站缺雨量，向 O-A0002-001 (自動雨量站) 補齊
+            if (out.optString("rainToday", "").isEmpty()) {
+                try {
+                    String rawRain = httpGet("https://opendata.cwa.gov.tw/api/v1/rest/datastore/O-A0002-001?Authorization=" + encKey, UA_DEFAULT);
+                    long rxRain = System.currentTimeMillis();
+                    JSONArray stations = new JSONObject(rawRain).optJSONObject("records").optJSONArray("Station");
+                    double minD = 30.0;
+                    if (stations != null) {
+                        for (int i = 0; i < stations.length(); i++) {
+                            JSONObject st = stations.optJSONObject(i);
+                            double[] coords = extractCwaStationCoords(st);
+                            if (coords == null) continue;
+                            double d = haversineKm(lat, lon, coords[0], coords[1]);
+                            if (d >= minD) continue;
+                            JSONObject re = st.optJSONObject("RainfallElement");
+                            JSONObject nowObj = re != null ? re.optJSONObject("Now") : null;
+                            double rain = nowObj != null ? nowObj.optDouble("Precipitation", -99) : -99;
+                            if (!isValidCwaObs(rain) || rain < 0) continue;
+                            minD = d;
+                            out.put("rainToday", rain < 0.05 ? "0" : String.format(Locale.US, "%.1f", rain));
+                            out.put("rainDataset", "O-A0002-001");
+                            out.put("rainStation", st.optString("StationName", ""));
+                            String rt = st.optJSONObject("ObsTime") != null ? st.optJSONObject("ObsTime").optString("DateTime", "") : "";
+                            out.put("rainTime", rt);
+                            out.put("rainReceivedAt", rxRain);
+                        }
+                    }
+                } catch (Exception ignored) {}
+            }
+
+            // 紫外線測站 O-A0005-001
+            try {
+                String rawUv = httpGet("https://opendata.cwa.gov.tw/api/v1/rest/datastore/O-A0005-001?Authorization=" + encKey, UA_DEFAULT);
+                long rxUv = System.currentTimeMillis();
+                JSONObject recs = new JSONObject(rawUv).optJSONObject("records");
+                JSONObject we = recs != null ? recs.optJSONObject("weatherElement") : null;
+                JSONArray locs = we != null ? we.optJSONArray("location") : null;
+                double minD = 80.0;
+                if (locs != null) {
+                    for (int i = 0; i < locs.length(); i++) {
+                        JSONObject st = locs.optJSONObject(i);
+                        if (st == null) continue;
+                        double sLat = parseDoubleOr(st.optString("lat"), Double.NaN);
+                        double sLon = parseDoubleOr(st.optString("lon"), Double.NaN);
+                        double uvi = st.optDouble("UVIndex", -99);
+                        if (!Double.isFinite(sLat) || !Double.isFinite(sLon) || !isValidCwaObs(uvi) || uvi < 0) continue;
+                        double d = haversineKm(lat, lon, sLat, sLon);
+                        if (d < minD) {
+                            minD = d;
+                            out.put("uv", String.format(Locale.US, "%.1f", uvi));
+                            out.put("uvStation", st.optString("StationName", st.optString("locationCode", "")));
+                            out.put("uvTime", we.optString("DateTime", ""));
+                            out.put("uvReceivedAt", rxUv);
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                out.put("uvError", e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
+            }
+        } catch (Exception ignored) {}
+        return out;
+    }
+
+    private static double[] extractCwaStationCoords(JSONObject st) {
+        JSONObject geo = st.optJSONObject("GeoInfo");
+        if (geo == null) return null;
+        JSONArray coords = geo.optJSONArray("Coordinates");
+        if (coords == null) return null;
+        for (int i = 0; i < coords.length(); i++) {
+            JSONObject c = coords.optJSONObject(i);
+            if (c == null) continue;
+            if ("WGS84".equalsIgnoreCase(c.optString("CoordinateName")) || i == coords.length() - 1) {
+                double sLat = c.optDouble("StationLatitude", Double.NaN);
+                double sLon = c.optDouble("StationLongitude", Double.NaN);
+                if (Double.isFinite(sLat) && Double.isFinite(sLon)) return new double[]{sLat, sLon};
+            }
+        }
+        return null;
+    }
+
+    private static JSONObject fetchMoenvAqi(String moenvKey, double lat, double lon) {
+        JSONObject err = new JSONObject();
+        try {
+            String url = "https://data.moenv.gov.tw/api/v2/aqx_p_432?api_key="
+                    + URLEncoder.encode(moenvKey, "UTF-8") + "&limit=100&format=JSON";
+            JSONObject root = new JSONObject(httpGet(url, UA_DEFAULT));
+            long rx = System.currentTimeMillis();
+            JSONArray records = root.optJSONArray("records");
+            if (records == null || records.length() == 0) {
+                err.put("_error", "MOENV 回傳無測站紀錄");
+                return err;
+            }
+            JSONObject best = null;
+            double bestDist = 80.0;
+            for (int i = 0; i < records.length(); i++) {
+                JSONObject r = records.optJSONObject(i);
+                if (r == null) continue;
+                String aqiStr = optAny(r, "aqi", "AQI");
+                double aqiNum = parseDoubleOr(aqiStr, -1);
+                double sLat = parseDoubleOr(optAny(r, "latitude", "Latitude"), Double.NaN);
+                double sLon = parseDoubleOr(optAny(r, "longitude", "Longitude"), Double.NaN);
+                if (aqiNum < 0 || !Double.isFinite(sLat) || !Double.isFinite(sLon)) continue;
+                double d = haversineKm(lat, lon, sLat, sLon);
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = r;
+                }
+            }
+            if (best != null) {
+                best.put("aqi", optAny(best, "aqi", "AQI"));
+                best.put("sitename", optAny(best, "sitename", "SiteName"));
+                best.put("publishtime", optAny(best, "publishtime", "PublishTime"));
+                best.put("status", optAny(best, "status", "Status"));
+                best.put("_receivedAt", rx);
+                return best;
+            }
+            err.put("_error", "80km 內無有效 MOENV 測站");
+        } catch (Exception e) {
+            try { err.put("_error", e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()); } catch (Exception ignored) {}
+        }
+        return err;
     }
 
     // Helpers
